@@ -36,7 +36,7 @@
 - [x] CLI de snapshots y pruebas; 2 tests de flujo de la aplicación.
 - [x] Binario estático ARMv7 `neoreader` compilado para Kindle PaperWhite 5.
 
-## Próximos pasos (post-0.6.0)
+## Próximos pasos (post-0.7.0)
 
 - [ ] Verificación en Kindle despierto: ejecutar `neoreader --once` y capturar
   evidencia del framebuffer/evdev reales.
@@ -85,6 +85,8 @@
   build ARMv7 y Conventional Commits), `rust-toolchain.toml` y badge de CI.
 - [x] Release **0.6.0**: menú de ajustes rápidos desde el lector (luz, noche,
   refresco E-Ink, perfil/tamaño, Wi-Fi, SSH, suspender).
+- [x] Release **0.7.0**: slider táctil de luz frontal con arrastre real
+  (`TouchEvent::Move`) y refresco parcial durante el arrastre.
 
 Ver `docs/engine.md`, `docs/app.md`,
 `docs/decisions/0002-motor-rust-desde-cero.md` y

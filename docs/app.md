@@ -1,8 +1,8 @@
-# NeoReader autónomo 0.6.0
+# NeoReader autónomo 0.7.0
 
-`neoreader-app` v0.6.0 es la aplicación autónoma de NeoReader para
+`neoreader-app` v0.7.0 es la aplicación autónoma de NeoReader para
 Kindle: no carga Lua, no usa módulos de KOReader, no lee sus ajustes ni
-escribe en sus directorios. Usa el motor Rust `neoreader-engine 0.6.0` y pinta
+escribe en sus directorios. Usa el motor Rust `neoreader-engine 0.7.0` y pinta
 su propia interfaz directamente en el framebuffer.
 
 ## Estructura
@@ -68,10 +68,14 @@ app/
   - **Resaltado de búsqueda:** al pulsar Buscar/Enter o un resultado, el lector
     salta a la página exacta y pinta la coincidencia con fondo gris claro.
   - **Ajustes rápidos:** botón de engranaje en la barra superior que abre un
-    panel sin salir del libro con luz frontal (`−`/nivel/`+`), modo noche,
-    refresco E-Ink, perfil de lectura, tamaño de letra (`A−`/valor/`A+`),
-    Wi-Fi, SSH, **Suspender ahora** y Volver. Los cambios se aplican al
-    momento y se persisten en `settings.tsv`.
+    panel sin salir del libro con **slider táctil de luz frontal**
+    (`0..24`, tocar o arrastrar), modo noche, refresco E-Ink, perfil de
+    lectura, tamaño de letra (`A−`/valor/`A+`), Wi-Fi, SSH, **Suspender
+    ahora** y Volver. Los cambios se aplican al momento y se persisten en
+    `settings.tsv`.
+  - **Entrada táctil con arrastre:** `EvdevInput` emite `TouchEvent::Move` y
+    `TouchEvent::Tap`; `App::drag(x, y)` actualiza solo el slider activo y el
+    refresco parcial se usa durante el arrastre en modo Automático.
   - Zonas táctiles configurables y batería visible.
 - **Ajustes:** navegación vertical en rejilla 2×2 con tipografía y controles
   más grandes y las cajas delineadas clásicas; cuatro apartados principales con
@@ -79,7 +83,8 @@ app/
   - **General:** **Biblioteca** (subapartado: carpeta, libros, abrir y
     reescanear), Autoarranque NeoReader, Salir al sistema Kindle, Reposo
     automático y Suspender ahora.
-  - **Lectura:** Tema Neo B/N, Modo noche, Luz frontal, Zonas táctiles,
+  - **Lectura:** Tema Neo B/N, Modo noche, Luz frontal (slider táctil),
+    Zonas táctiles,
     **Pantalla E-Ink** con **Refresco: Automático / Completo / Parcial**
     (`refresh_mode` en `settings.tsv`) y **Texto** con perfiles de lectura
     (**Compacto / Normal / Grande**), familia **Sans / Serif / Mono**,
@@ -247,9 +252,9 @@ interactivo abierto.
   (progreso, marcador, subrayado, búsqueda resaltada), Marcadores, Ajustes
   (claro, noche, Pantalla E-Ink y Texto con perfiles/fuentes), Biblioteca en
   lista/rejilla con portada real, filtro en vivo con teclado, HTML rico con
-  imagen, cursiva, negrita, centrado, cita y texto justificado y panel de
-  Ajustes rápidos del lector; los PGM de Ajustes coinciden píxel a píxel entre
-  x86_64 y ARMv7.
+  imagen, cursiva, negrita, centrado, cita y texto justificado, panel de
+  Ajustes rápidos y **slider de luz frontal**; los PGM de Ajustes coinciden
+  píxel a píxel entre x86_64 y ARMv7.
 - i18n: catálogos JSON ES/EN, cambio de idioma en Sistema y snapshots de Home
   y Settings en inglés y español verificados en x86_64 y ARMv7.
 - Integración Kindle verificada en dispositivo real: luz frontal `24 / 24`,
