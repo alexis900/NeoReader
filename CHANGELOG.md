@@ -1,0 +1,46 @@
+# Changelog
+
+Todas las versiones notables se documentan aquí. El formato sigue
+[Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa
+[versionado semántico](https://semver.org/lang/es/).
+
+## [Unreleased]
+
+### Added
+
+- Auditoría técnica inicial de KOReader `v2026.07.1` en Kindle PaperWhite 5:
+  arquitectura, módulos, widgets, navegación, refresco E-Ink, plugins,
+  biblioteca y lector.
+- Diagnóstico del entorno auditado: versión real `v2026.07.1`, modelo
+  `KindlePaperWhite5`, framebuffer 1236 × 1648 y presencia de
+  `simpleui.koplugin` 3.2.0 activo.
+- Comparativa de alternativas de integración (plugin, aplicación Lua
+  independiente y fork) con recomendación de plugin.
+- Auditoría de reutilización de interfaz para Home, biblioteca, explorador,
+  colecciones, lector, marcadores, estadísticas y ajustes.
+- Diseño modular propuesto para `NeoReader.koplugin`, frontera de motor
+  (`services/reader.lua`) y plan de implementación incremental.
+- Requisitos E-Ink, identidad visual Neo minimalista, riesgos técnicos y
+  documento de seguridad.
+- Reglas del repositorio en `AGENTS.md`.
+
+## [0.1.0] - 2026-12-16
+
+### Added
+
+- Primera versión visible de `NeoReader.koplugin` para KOReader `v2026.07.1`.
+- `_meta.lua`, `main.lua`, `app.lua`, `theme/tokens.lua`,
+  `services/home.lua`, `screens/home.lua` y `screens/settings.lua`.
+- Home Neo minimalista en blanco y negro con:
+  - última lectura y progreso desde `ReadHistory` y `DocSettings`;
+  - contadores de historial y colecciones desde `ReadCollection`;
+  - acciones “Abrir libro”, “Biblioteca” y “Ajustes”.
+- Apertura de libro mediante `ReaderUI:showReader` conservando el motor de
+  KOReader.
+- Autoarranque de la Home desde `FileManager::onShow` y acción de menú
+  “Abrir NeoReader”.
+- Pantalla de Ajustes/Acerca de solo lectura con dispositivo, resolución,
+  versión de KOReader y estado de autoarranque.
+- Captura de pantalla de verificación en `docs/assets/neoreader-home.png`.
+- Despliegue y prueba en Kindle PaperWhite 5 por SSH; log de verificación en
+  `docs/audits/koreader-2026.07.1.md`.

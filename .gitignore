@@ -1,0 +1,15 @@
+# Secretos y datos locales
+.env
+.env.*
+*.key
+*.pem
+*.crt
+deploy/secrets/
+deploy/tls/
+settings.reader.lua
+*.sqlite3
+
+# Sistema y editores
+.DS_Store
+*.swp
+*.tmp

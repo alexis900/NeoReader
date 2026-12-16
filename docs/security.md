@@ -1,0 +1,61 @@
+# Seguridad
+
+## 1. Restricciones de la auditoría original
+
+La fase de auditoría se realizó en modo solo lectura sobre el Kindle:
+
+- sin modificar archivos del dispositivo;
+- sin instalar paquetes;
+- sin actualizar KOReader;
+- sin cambiar ajustes;
+- sin crear ni eliminar archivos del proyecto;
+- sin commits.
+
+Las comprobaciones fueron `ls`, `find`, `cat`, `sed`, `grep`, `ps`, `wc`, `du`,
+`tr` y lectura de `/proc`.
+
+## 2. Hallazgo: SSH root sin contraseña
+
+En el dispositivo auditado, `settings.reader.lua` contiene:
+
+```lua
+["SSH_allow_no_password"] = true,
+["SSH_force_kill_clients"] = true,
+```
+
+El plugin `SSH.koplugin` arranca Dropbear con `-n` cuando
+`allow_no_password` está activo y abre el puerto 2222. Esto permitió la
+auditoría y el despliegue de la demo, pero es una configuración de desarrollo:
+
+- no debe permanecer activa en un dispositivo expuesto;
+- no debe copiarse a producción;
+- no debe documentarse como credencial reutilizable.
+
+No se ha incluido ninguna contraseña, clave o token en el repositorio.
+
+## 3. Cambios realizados para la demo v0.1.0
+
+Con autorización explícita del usuario para crear y mostrar una primera versión:
+
+- se copió `NeoReader.koplugin` en `/mnt/us/koreader/plugins/`;
+- se hizo copia de seguridad de `settings.reader.lua` en
+  `/mnt/us/koreader/settings.reader.lua.pre-neoreader`;
+- se cambió `start_with` de `homescreen_simpleui` a `filemanager`;
+- se añadió `simpleui` a `plugins_disabled` para evitar conflicto entre ambas
+  interfaces;
+- se lanzó KOReader por SSH para verificar la Home;
+- se generó una captura de pantalla de verificación.
+
+Estos cambios afectan solo a la configuración del Kindle de pruebas. Para
+volver al estado anterior basta restaurar
+`/mnt/us/koreader/settings.reader.lua.pre-neoreader` y reiniciar KOReader.
+
+## 4. Principios para el código futuro
+
+- Sin secretos en el repositorio (claves, certificados, `.env`, tokens).
+- Sin red, backend, NeoServer ni sincronización en esta fase.
+- Sin privilegios adicionales ni cambios en el framework del Kindle.
+- Sin nuevos servicios expuestos por NeoReader.
+- Cualquier integración de red futura se diseña y audita aparte.
+- Los logs no deben incluir rutas sensibles, tokens ni datos personales
+  innecesarios.
