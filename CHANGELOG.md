@@ -6,6 +6,28 @@ Todas las versiones notables se documentan aquí. El formato sigue
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-16
+
+### Added
+
+- **Estado Wi-Fi/Modo avión en todas las pantallas:** el indicador de red
+  acompaña a la batería en Biblioteca, filtro, Lector (icono compacto si el
+  espacio del lector no permite etiqueta), Índice, Búsqueda, Marcadores, Notas,
+  editor de nota, Ajustes, Ajustes rápidos y reposo, con `Wi-Fi · SSID`,
+  `Wi-Fi sin conexión` o `Modo avión`.
+- **Opción Modo avión:** botón directo **Modo avión: Activado/Desactivado** en
+  Ajustes → Red y en Ajustes rápidos (junto a Wi-Fi y SSH). Activa/desactiva
+  el Wi-Fi del Kindle mediante `wifid` y actualiza el indicador; acción
+  `ToggleAirplaneMode` cubierta por test.
+
+### Verified
+
+- Kindle real (`10.0.1.32:2222`): `neoreader 0.11.0` desplegado (SHA-256
+  `3882b9ea…`, app PID `13980`, Dropbear `14004`, `AMP_HOME` conectada).
+  Snapshots `verify-0110/` muestran el indicador en Home, Biblioteca, Lector,
+  Ajustes y Ajustes rápidos, y el estado `Modo avión: activado` en snapshot;
+  47 tests OK.
+
 ## [0.10.0] - 2026-12-16
 
 ### Added

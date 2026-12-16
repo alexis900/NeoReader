@@ -317,6 +317,30 @@ oscuro persistido, sin pasar por KOReader.
   con `Modo avión` y sin solapamientos.
 - `cargo test --workspace`: **47 tests OK** (19 app + 22 motor + 6 integración).
 
+## Release 0.11.0 (estado Wi-Fi/Modo avión en todas las pantallas)
+
+- **Indicador en todas las pantallas con batería:** Biblioteca, filtro, Lector
+  (icono compacto), Índice, Búsqueda, Marcadores, Notas, editor de nota,
+  Ajustes, Ajustes rápidos y reposo muestran Wi-Fi/SSID, sin conexión o Modo
+  avión junto a la batería. En Lector se redujo el botón de engranaje a 44 px
+  para dejar espacio al icono de red sin solapar controles.
+- **Opción Modo avión:** botón en Ajustes → Red y tercer botón en la fila de
+  red de Ajustes rápidos (`Wi-Fi`, `Modo avión`, `SSH`), etiquetado
+  `Modo avión: Activado/Desactivado` y conectado a la misma acción
+  `ToggleAirplaneMode` que desactiva/activa Wi-Fi en `wifid`.
+- **Desplegado en Kindle (`10.0.1.32:2222`):** SHA-256
+  `3882b9eafd1e1fb5b33b58f35b267b05a75f0975d178eb8d885e41b14191f361`,
+  `neoreader --version` devuelve `neoreader 0.11.0`; app PID `13980`,
+  Dropbear PID `14004`, `AMP_HOME` con `wpa_state=COMPLETED`, IP
+  `10.0.1.32`.
+- Snapshots ARM en `/mnt/us/neoreader/verify-0110/`: `home`, `library`,
+  `reader`, `quick`, `quick-airplane`, `settings`. `library` y `settings`
+  muestran `Wi-Fi · AMP_HOME`; `reader` muestra icono Wi-Fi compacto junto a
+  batería; `quick` incluye los tres botones de red; `quick-airplane` (toque
+  simulado en snapshot, sin aplicar `set_enabled` al Kindle real) muestra
+  `Modo avión` en cabecera, `Wi-Fi: desactivado` y `Modo avión: activado`.
+- `cargo test --workspace`: **47 tests OK** (19 app + 22 motor + 6 integración).
+
 ## Pruebas
 
 ```text

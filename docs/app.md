@@ -1,8 +1,8 @@
-# NeoReader autónomo 0.10.0
+# NeoReader autónomo 0.11.0
 
-`neoreader-app` v0.10.0 es la aplicación autónoma de NeoReader para
+`neoreader-app` v0.11.0 es la aplicación autónoma de NeoReader para
 Kindle: no carga Lua, no usa módulos de KOReader, no lee sus ajustes ni
-escribe en sus directorios. Usa el motor Rust `neoreader-engine 0.10.0` y pinta
+escribe en sus directorios. Usa el motor Rust `neoreader-engine 0.11.0` y pinta
 su propia interfaz directamente en el framebuffer.
 
 ## Estructura
@@ -51,6 +51,9 @@ app/
   muestra, junto a la batería, el estado de red: **Wi-Fi · SSID** si hay
   conexión, **Wi-Fi sin conexión** si está activo pero sin enlace y **Modo
   avión** (icono Wi-Fi tachado) cuando el Wi-Fi del Kindle está desactivado.
+  El mismo indicador acompaña a la batería en Biblioteca, filtro, Lector (icono
+  compacto), Índice, Búsqueda, Marcadores, Notas, editor de nota, Ajustes,
+  Ajustes rápidos y reposo.
 - **Biblioteca:** escaneo propio de `.txt`, `.html`, `.htm`, `.xhtml` y
   `.epub` con metadatos reales (título/autor/formato) y **portada real del
   EPUB** (EPUB3 `cover-image`, EPUB2 `<meta name="cover">` o respaldo `cover`)
@@ -113,7 +116,10 @@ app/
     tamaño, márgenes, interlineado, **Justificar texto**, **Sangría**
     (0/1/2 em) y **Espacio entre párrafos** (0.0/0.5/1.0/1.5 em).
   - **Red:** subapartados **Wi-Fi** (estado, SSID/IP, activar/desactivar,
-    actualizar y **Redes Wi-Fi**) y **SSH** (interruptor del servidor propio).
+    actualizar y **Redes Wi-Fi**) y **SSH** (interruptor del servidor propio),
+    además de la opción directa **Modo avión: Activado/Desactivado** (equivale
+    a desactivar/activar el Wi-Fi del Kindle). **Ajustes rápidos** incluye
+    también el botón **Modo avión** junto a Wi-Fi y SSH.
     - **Redes Wi-Fi:** escaneo real con `wifid`, lista paginada (5 por página)
       con SSID, señal 1–5 y estado Recordada/Protegida/Abierta. Tocar una red
       abierta o guardada conecta directamente; una protegida no guardada abre
