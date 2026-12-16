@@ -6,6 +6,35 @@ Todas las versiones notables se documentan aquí. El formato sigue
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-16
+
+### Changed
+
+- **Refactorización total en módulos pequeños:** ningún fichero fuente `.rs`
+  del workspace supera 600 líneas (máximo actual: `engine/src/render.rs` con
+  543). `app/src/lib.rs` (7943 líneas) queda como fachada de ~16 y el código se
+  reparte en `app/src/app/{state,types,lifecycle,selection,storage,input,render,tests}`;
+  `app/src/icons.rs` pasa a `icons/{mod,data,draw}.rs`; `engine/src/book.rs` y
+  `engine/src/layout.rs` se dividen en `book/{mod,loader,text,epub,html,tests}.rs`
+  y `layout/{mod,metrics,paginate,tests}.rs`. Sin cambios de API pública ni de
+  comportamiento.
+- `platform::wifi::connect` elige `smethod` según `key_mgmt` del escaneo
+  (`wpa2` por defecto, `wpa` para WPA clásico, `sae` para WPA3 puro y `wpa2`
+  en redes mixtas SAE/WPA2) en vez de fijar siempre `wpa2`.
+
+### Verified
+
+- Kindle real (`10.0.1.32:2222`): `cmConnect AMP_HOME` responde `rc=0` y
+  mantiene `cmState=CONNECTED`, `wpa_state=COMPLETED`, IP `10.0.1.32`; perfil
+  de prueba creado y eliminado vía `createProfile`/`deleteProfile <netid>`
+  quedando limpio `profileData`. No hay credenciales de otra red visible para
+  probar una asociación nueva; queda pendiente esa prueba manual.
+- Refactorización verificada en host: `library`, `reader`, `quick` y `search`
+  PGM idénticos 0.9.0→0.9.1; `home`/`settings`/`wifi`/`networks` solo cambian
+  los dígitos de versión. Build ARMv7 0.9.1 (`0c3154f1…`) desplegado en Kindle
+  (`neoreader 0.9.1`, app PID `11132`, `AMP_HOME` conectada) con snapshots
+  `verify-091` comparados frente a `verify-090`.
+
 ## [0.9.0] - 2026-12-16
 
 ### Added

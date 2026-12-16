@@ -1,8 +1,8 @@
-# NeoReader autónomo 0.9.0
+# NeoReader autónomo 0.9.1
 
-`neoreader-app` v0.9.0 es la aplicación autónoma de NeoReader para
+`neoreader-app` v0.9.1 es la aplicación autónoma de NeoReader para
 Kindle: no carga Lua, no usa módulos de KOReader, no lee sus ajustes ni
-escribe en sus directorios. Usa el motor Rust `neoreader-engine 0.9.0` y pinta
+escribe en sus directorios. Usa el motor Rust `neoreader-engine 0.9.1` y pinta
 su propia interfaz directamente en el framebuffer.
 
 ## Estructura
@@ -11,9 +11,22 @@ su propia interfaz directamente en el framebuffer.
 app/
 ├── Cargo.toml
 ├── src/
-│   ├── lib.rs               # App, pantallas, navegación, biblioteca y estado
+│   ├── lib.rs               # fachada pública de la app
 │   ├── main.rs              # CLI, snapshots y bucle framebuffer/evdev
-│   ├── icons.rs             # renderizador monocromo de iconos IconMCP
+│   ├── app/
+│   │   ├── mod.rs           # declaraciones, API pública y prelude interno
+│   │   ├── state.rs         # App, AppConfig, constantes y campos privados
+│   │   ├── types.rs         # enums, AppSettings, Action, tipos de UI
+│   │   ├── lifecycle.rs     # construcción, apertura, Wi-Fi/luz/SSH
+│   │   ├── selection.rs     # selección, subrayados, portadas y guardado
+│   │   ├── storage.rs       # escaneo/TSV, etiquetas y resumen Wi-Fi
+│   │   ├── input/           # tap y drag divididos por pantalla/acción
+│   │   ├── render/          # pantallas, teclado, subapartados y primitivas
+│   │   └── tests/           # pruebas de UI divididas por área
+│   ├── icons/               # renderizador monocromo IconMCP
+│   │   ├── mod.rs           # Icon y API draw
+│   │   ├── data.rs          # geometría/constantes de cada icono
+│   │   └── draw.rs          # primitivas, paths y rasterizado
 │   ├── i18n.rs              # carga de catálogos JSON y formateo
 │   ├── locale/
 │   │   ├── es.json          # textos en español
@@ -25,7 +38,7 @@ app/
 │       ├── input.rs         # /dev/input/event* (evdev táctil)
 │       ├── light.rs         # luz frontal vía powerd (flIntensity)
 │       ├── ssh.rs           # Dropbear propio gestionado por la app
-│       └── wifi.rs          # estado/toggle Wi-Fi vía wifid
+│       └── wifi.rs          # estado/escaneo/conexión Wi-Fi vía wifid
 └── ...
 ```
 
@@ -258,7 +271,7 @@ interactivo abierto.
 
 ## Verificación
 
-- `cargo test --workspace`: 45 tests (28 del motor + 17 de la aplicación).
+- `cargo test --workspace`: 46 tests (28 del motor + 18 de la aplicación).
 - `cargo clippy --workspace --all-targets -- -D warnings`: correcto.
 - `cargo fmt --all --check`: correcto.
 - Snapshots de host y Kindle verificados en 1236 × 1648: Home (con carrusel de

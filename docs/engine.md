@@ -1,4 +1,4 @@
-# Motor de lectura Rust 0.9.0
+# Motor de lectura Rust 0.9.1
 
 `neoreader-engine` es el motor propio de NeoReader: lectura, maquetación,
 paginación y render de páginas en Rust, sin KOReader, crengine, MuPDF ni
@@ -8,8 +8,9 @@ imágenes existente; 0.5.1 aportó CI y toolchain fijada, 0.6.0 añadió el pane
 de ajustes rápidos en la app, 0.7.0 el slider táctil de luz frontal con
 eventos de arrastre, 0.7.1 corrigió la conservación del estado táctil en
 `EvdevInput`, 0.8.0 añade selección libre y notas en la app sobre los rangos
-`HighlightRange` ya existentes del motor y 0.9.0 el selector de redes Wi-Fi en
-la app, sin cambios de API del motor.
+`HighlightRange` ya existentes del motor, 0.9.0 el selector de redes Wi-Fi en
+la app y 0.9.1 la división interna de `book/` y `layout/` en módulos pequeños
+sin cambios de API del motor.
 
 ## Novedades 0.5.0 respecto a 0.4.0
 
@@ -91,9 +92,9 @@ Fuera de 0.5.0:
 Propio:
 
 - Tokenizador XML/HTML y entidades (`src/markup.rs`).
-- Parser TXT/HTML/EPUB, OPF, spine, NCX y extracción de bloques (`src/book.rs`).
+- Parser TXT/HTML/EPUB, OPF, spine, NCX y extracción de bloques (`src/book/`).
 - Búsqueda, TOC y modelo de documento.
-- Layout, medición de palabras, ajuste y paginación (`src/layout.rs`).
+- Layout, medición de palabras, ajuste y paginación (`src/layout/`).
 - Composición de glifos, bitmap, primitivas de UI y PGM (`src/render.rs`).
 - CLI, API y pruebas.
 
@@ -119,9 +120,19 @@ engine/
 ├── src/
 │   ├── lib.rs               # API pública
 │   ├── main.rs              # CLI info/pages/render/toc/search/text
-│   ├── book.rs              # TXT/HTML/EPUB → Book { metadata, blocks, toc }
+│   ├── book/
+│   │   ├── mod.rs           # tipos Book/Block/TOC y búsqueda
+│   │   ├── loader.rs        # open_book/metadatos/portada
+│   │   ├── text.rs          # TXT, codificaciones y rutas
+│   │   ├── epub.rs          # OPF/spine/NCX
+│   │   ├── html.rs          # XHTML/HTML, estilos e imágenes
+│   │   └── tests.rs         # pruebas del parser
+│   ├── layout/
+│   │   ├── mod.rs           # LayoutConfig, PagedBook y tipos
+│   │   ├── metrics.rs       # métricas de fuente/estilo
+│   │   ├── paginate.rs      # Layouter y paginación
+│   │   └── tests.rs         # pruebas de layout
 │   ├── markup.rs            # tokenizador XML/HTML + entidades
-│   ├── layout.rs            # LayoutConfig → PagedBook
 │   ├── render.rs            # Engine, Bitmap, draw_text/fill_rect, PGM
 │   └── error.rs
 └── tests/integration.rs
@@ -164,13 +175,13 @@ cargo test --workspace
 ```
 
 - Motor: 22 tests unitarios + 6 de integración = 28.
-- Aplicación: 17 tests de flujo y entrada (Home con carrusel de portadas →
+- Aplicación: 18 tests de flujo y entrada (Home con carrusel de portadas →
   Biblioteca → Lector → página, TOC, búsqueda con teclado ES/EN, marcadores,
   progreso, subrayados, selección libre y notas, caché de páginas, política de
   refresco E-Ink, perfiles y ajustes de tipografía, orden/filtro/rejilla/
   portadas de Biblioteca, ajustes rápidos del lector, slider/arrastre, estado
   táctil evdev, selector Wi-Fi y parseo de scanList, persistencia y reapertura).
-- Total workspace: 45 tests, clippy `-D warnings` y formato limpios.
+- Total workspace: 46 tests, clippy `-D warnings` y formato limpios.
 - Ebook de ejemplo: 3 entradas TOC, búsqueda "rust", 14 bloques, 299 palabras,
   2 páginas en 1236 × 1648.
 - Verificado en Kindle con KOReader ausente de sus rutas activas; detalle en
@@ -189,8 +200,8 @@ CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_LINKER="$RLD" \
 
 Salidas estáticas:
 
-- `neoreader` (`neoreader-app 0.9.0`) — app autónoma.
-- `neoreader-engine` (`neoreader-engine 0.9.0`) — CLI del motor.
+- `neoreader` (`neoreader-app 0.9.1`) — app autónoma.
+- `neoreader-engine` (`neoreader-engine 0.9.1`) — CLI del motor.
 
 ## Próximos hitos del motor
 

@@ -246,10 +246,59 @@ oscuro persistido, sin pasar por KOReader.
   red abierta, error de conexión, vuelta y estado desactivado) y test de parseo
   de `scanList`; 45 tests OK.
 
+## Release 0.9.1 (verificación de conexión Wi-Fi y refactorización)
+
+### Wi-Fi real en Kindle (10.0.1.32:2222, app 0.9.0 aún desplegada)
+
+- Estado previo sin cortar SSH: `cmState=CONNECTED`, `wpa_state=COMPLETED`,
+  `ssid=AMP_HOME`, `inet addr:10.0.1.32`.
+- `lipc-set-prop com.lab126.wifid cmConnect "AMP_HOME"` devolvió `rc=0`; al
+  primer sondeo: `state=CONNECTED`, `ssid=AMP_HOME`, `wpa_state=COMPLETED`,
+  IP `10.0.1.32` y SSH siguió respondiendo.
+- Ciclo de `createProfile`/`deleteProfile` con perfil de prueba temporal
+  (SSID `NeoReaderTestNet`, PSK generada con `wpa_passphrase` y nunca impresa):
+  `createProfile rc=0` añadió `netid = (5)`; `deleteProfile 5` devolvió `rc=0`
+  (el parámetro es el `netid` numérico, no el SSID) y `profileData` volvió a
+  contener solo los 3 perfiles previos sin rastro del perfil de prueba.
+- Redes visibles en el escaneo (`AMP_HOME`, `ZTE_2.4G_x3CcHP`,
+  `Livebox6s-00E8`): todas `WPA2 PSK`; no hay credenciales de otra red para
+  probar una asociación nueva extremo a extremo, por lo que esa prueba queda
+  pendiente de que el usuario introduzca la contraseña desde la pantalla
+  **Contraseña Wi-Fi**. El perfil dummy no se conectó.
+- `platform::wifi::connect` ahora deriva `smethod` de `key_mgmt` (`wpa2` por
+  defecto, `wpa`, `sae` para WPA3 puro, `wpa2` en mixtas SAE/WPA2) y tiene test
+  unitario (`selects_profile_smethod_from_key_mgmt`).
+
+### Refactorización total (0.9.1)
+
+- Nivel máximo de líneas por fichero `.rs` en el workspace: **543**
+  (`engine/src/render.rs`); resto de ficheros por debajo de 600.
+  `app/src/lib.rs` pasa de 7943 a 11 líneas y delega en `app/src/app/`.
+- `wc -l` máximo comprobado con:
+  `find . -path ./target -prune -o -name '*.rs' -print0 | xargs -0 wc -l | sort -n`
+  (ningún resultado con más de 600 líneas).
+- `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D
+  warnings` y `cargo test --workspace`: **46 tests OK** (18 app + 22 motor +
+  6 integración).
+- Build ARMv7 release `neoreader` 0.9.1: SHA-256
+  `0c3154f16ee12d547b06a28eec78ea0972af2d3a834e80c66011e0bc21b8817c`.
+- Comparación x86_64 0.9.0 vs 0.9.1 con los mismos datos y toques: `library`,
+  `reader`, `quick`, `search` PGM idénticos píxel a píxel; `home`, `settings`,
+  `wifi` y `networks` solo difieren en los dígitos de versión `0.9.0`→`0.9.1`.
+- Desplegado en Kindle (`10.0.1.32:2222`): SHA-256
+  `0c3154f16ee12d547b06a28eec78ea0972af2d3a834e80c66011e0bc21b8817c`,
+  `neoreader --version` devuelve `neoreader 0.9.1`; app PID `11132`,
+  Dropbear PID `11156`, enlace `AMP_HOME` con `wpa_state=COMPLETED` e IP
+  `10.0.1.32`.
+- Snapshots ARM en `/mnt/us/neoreader/verify-091/` (`wifi-page`, `networks`,
+  `password`): comparados con `verify-090`, solo cambian la versión, el
+  porcentaje de batería (41%→40%) y la ausencia puntual de `Livebox6s-00E8`
+  en el escaneo; la pantalla de contraseña mantiene estructura y teclado.
+
 ## Pruebas
 
 ```text
 cargo fmt --all --check                                OK
 cargo clippy --workspace --all-targets -- -D warnings  OK
-cargo test --workspace                                 45 tests OK
+cargo test --workspace                                 46 tests OK
 ```

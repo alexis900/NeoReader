@@ -1,0 +1,209 @@
+use crate::app::prelude::*;
+
+impl App {
+    pub(crate) fn render_quick_settings(&self, targets: &mut Vec<HitTarget>) -> Bitmap {
+        let mut bmp = Bitmap::new(PAGE_W as u32, PAGE_H as u32, 255);
+        let content_w = PAGE_W - 2 * MARGIN;
+        let back_rect = Rect {
+            x: MARGIN,
+            y: 24,
+            w: 260,
+            h: 56,
+        };
+        self.draw_icon_button(
+            &mut bmp,
+            back_rect,
+            self.t("common.back"),
+            Icon::ChevronLeft,
+            Action::CloseQuickSettings,
+            targets,
+        );
+        self.draw_battery_indicator(&mut bmp, PAGE_W - MARGIN, 44);
+        self.draw_text(&mut bmp, self.t("quick.title"), MARGIN, 136, 46.0, true, 0);
+        bmp.fill_rect(MARGIN, 164, content_w as u32, 2, 0);
+
+        self.draw_section_title(&mut bmp, Icon::Sun, self.t("settings.frontlight"), 220);
+        self.draw_light_slider(&mut bmp, targets, 254);
+
+        self.draw_section_title(&mut bmp, Icon::Eye, self.t("quick.display"), 420);
+        let night_rect = Rect {
+            x: MARGIN,
+            y: 442,
+            w: 538,
+            h: 120,
+        };
+        let night_label = self.tf(
+            "settings.night_mode",
+            &[enabled_label(
+                self.settings.language,
+                self.settings.night_mode,
+            )],
+        );
+        self.draw_icon_toggle_button(
+            &mut bmp,
+            night_rect,
+            &night_label,
+            if self.settings.night_mode {
+                Icon::Moon
+            } else {
+                Icon::Sun
+            },
+            self.settings.night_mode,
+            Action::ToggleNightMode,
+            targets,
+        );
+        let refresh_rect = Rect {
+            x: 626,
+            y: 442,
+            w: 538,
+            h: 120,
+        };
+        let refresh_label = self.tf(
+            "settings.refresh_mode",
+            &[&refresh_mode_label(
+                self.settings.language,
+                self.settings.refresh_mode,
+            )],
+        );
+        self.draw_icon_button(
+            &mut bmp,
+            refresh_rect,
+            &refresh_label,
+            Icon::Refresh,
+            Action::CycleRefreshMode,
+            targets,
+        );
+
+        self.draw_section_title(&mut bmp, Icon::Sliders, self.t("quick.reading"), 620);
+        let profile_rect = Rect {
+            x: MARGIN,
+            y: 642,
+            w: 480,
+            h: 120,
+        };
+        let profile_label = self.tf(
+            "quick.profile",
+            &[&reading_profile_label(
+                self.settings.language,
+                self.settings.reading_profile,
+            )],
+        );
+        self.draw_icon_button(
+            &mut bmp,
+            profile_rect,
+            &profile_label,
+            Icon::Eye,
+            Action::CycleReadingProfile,
+            targets,
+        );
+        let font_minus = Rect {
+            x: 568,
+            y: 642,
+            w: 140,
+            h: 120,
+        };
+        self.draw_icon_only_button(&mut bmp, font_minus, Icon::Minus, Action::FontDown, targets);
+        let font_value = Rect {
+            x: 720,
+            y: 642,
+            w: 292,
+            h: 120,
+        };
+        self.draw_frame(&mut bmp, font_value, 2, 0);
+        self.draw_text_centered(
+            &mut bmp,
+            &format!("{:.0} pt", self.settings.font_size),
+            font_value,
+            30.0,
+            true,
+            0,
+        );
+        let font_plus = Rect {
+            x: 1024,
+            y: 642,
+            w: 140,
+            h: 120,
+        };
+        self.draw_icon_only_button(&mut bmp, font_plus, Icon::Plus, Action::FontUp, targets);
+
+        self.draw_section_title(&mut bmp, Icon::Router, self.t("settings.network"), 820);
+        let wifi_rect = Rect {
+            x: MARGIN,
+            y: 842,
+            w: 538,
+            h: 120,
+        };
+        let wifi_label = self.tf(
+            "settings.wifi_toggle",
+            &[enabled_label(
+                self.settings.language,
+                self.wifi_status.enabled,
+            )],
+        );
+        self.draw_icon_button(
+            &mut bmp,
+            wifi_rect,
+            &wifi_label,
+            if self.wifi_status.enabled {
+                Icon::Wifi
+            } else {
+                Icon::WifiOff
+            },
+            Action::ToggleWifi,
+            targets,
+        );
+        let ssh_rect = Rect {
+            x: 626,
+            y: 842,
+            w: 538,
+            h: 120,
+        };
+        let ssh_label = self.tf(
+            "settings.ssh_server",
+            &[enabled_label(
+                self.settings.language,
+                self.settings.ssh_server,
+            )],
+        );
+        self.draw_icon_button(
+            &mut bmp,
+            ssh_rect,
+            &ssh_label,
+            Icon::ServerTower,
+            Action::ToggleSshServer,
+            targets,
+        );
+
+        self.draw_section_title(&mut bmp, Icon::Moon, self.t("settings.energy"), 1020);
+        let sleep_rect = Rect {
+            x: MARGIN,
+            y: 1042,
+            w: content_w,
+            h: 120,
+        };
+        self.draw_icon_button(
+            &mut bmp,
+            sleep_rect,
+            self.t("settings.sleep_now"),
+            Icon::Moon,
+            Action::SleepNow,
+            targets,
+        );
+        self.draw_text(&mut bmp, self.t("quick.help"), MARGIN, 1228, 22.0, false, 0);
+        let bottom_back = Rect {
+            x: MARGIN,
+            y: 1480,
+            w: content_w,
+            h: 96,
+        };
+        self.draw_icon_button(
+            &mut bmp,
+            bottom_back,
+            self.t("common.back"),
+            Icon::ChevronLeft,
+            Action::CloseQuickSettings,
+            targets,
+        );
+        bmp
+    }
+}

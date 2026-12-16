@@ -321,9 +321,29 @@ fn psk_for(ssid: &str, password: &str) -> Result<String, String> {
         .ok_or_else(|| "wpa_passphrase returned no psk".to_string())
 }
 
+fn profile_smethod(open: bool, key_mgmt: &str) -> &'static str {
+    if open {
+        return "open";
+    }
+    let upper = key_mgmt.to_ascii_uppercase();
+    if upper.contains("WPA3") || (upper.contains("SAE") && !upper.contains("WPA2")) {
+        "sae"
+    } else if upper.contains("WPA") && !upper.contains("WPA2") && !upper.contains("SAE") {
+        "wpa"
+    } else {
+        "wpa2"
+    }
+}
+
 /// Create/connect a network profile through the Kindle wifid service and wait
 /// for the association + DHCP to complete.
-pub fn connect(ssid: &str, password: Option<&str>, open: bool, known: bool) -> Result<(), String> {
+pub fn connect(
+    ssid: &str,
+    password: Option<&str>,
+    open: bool,
+    known: bool,
+    key_mgmt: &str,
+) -> Result<(), String> {
     if lipc_enabled() == Some(false) {
         set_enabled(true)?;
     }
@@ -337,8 +357,9 @@ pub fn connect(ssid: &str, password: Option<&str>, open: bool, known: bool) -> R
             let password = password.ok_or_else(|| "missing Wi-Fi password".to_string())?;
             let psk = psk_for(ssid, password)?;
             format!(
-                "{{ essid = \"{}\", smethod = \"wpa2\", secured = \"yes\", psk = \"{}\" }}",
+                "{{ essid = \"{}\", smethod = \"{}\", secured = \"yes\", psk = \"{}\" }}",
                 quote_hash(ssid),
+                profile_smethod(false, key_mgmt),
                 quote_hash(&psk)
             )
         };
@@ -358,6 +379,16 @@ pub fn connect(ssid: &str, password: Option<&str>, open: bool, known: bool) -> R
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn selects_profile_smethod_from_key_mgmt() {
+        assert_eq!(profile_smethod(true, ""), "open");
+        assert_eq!(profile_smethod(false, "WPA2 PSK"), "wpa2");
+        assert_eq!(profile_smethod(false, "WPA-PSK"), "wpa");
+        assert_eq!(profile_smethod(false, "WPA3-PSK"), "sae");
+        assert_eq!(profile_smethod(false, "SAE WPA2-PSK"), "wpa2");
+        assert_eq!(profile_smethod(false, ""), "wpa2");
+    }
 
     #[test]
     fn parses_and_dedupes_scan_list() {
