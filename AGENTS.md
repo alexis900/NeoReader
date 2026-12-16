@@ -2,17 +2,17 @@
 
 NeoReader es una aplicación de lectura autónoma para Kindle escrita en Rust.
 No es compatible con KOReader: no usa complementos, widgets, ajustes, sidecars
-ni datos de KOReader. `engine/` (`neoreader-engine 0.2.0`) hace la lectura,
-maquetación, paginación y render; `app/` (`neoreader-app 0.2.0`) implementa su
+ni datos de KOReader. `engine/` (`neoreader-engine 0.3.0`) hace la lectura,
+maquetación, paginación y render; `app/` (`neoreader-app 0.3.0`) implementa su
 propia interfaz, biblioteca, persistencia y acceso a framebuffer/evdev.
 
 ## Estado
 
-**0.2.0.** Aplicación autónoma Rust `neoreader 0.2.0` con pantallas propias
+**0.3.0.** Aplicación autónoma Rust `neoreader 0.3.0` con pantallas propias
 (Home, Biblioteca, Lector, Ajustes), datos bajo `/mnt/us/neoreader/data/`,
 framebuffer
 directo con ioctls mxcfb MTK y entrada táctil evdev. Motor `neoreader-engine
-0.2.0`: TXT/HTML/XHTML/EPUB sin DRM, TOC (NCX/encabezados), búsqueda, layout,
+0.3.0`: TXT/HTML/XHTML/EPUB sin DRM, TOC (NCX/encabezados), búsqueda, layout,
 paginación, render a bitmap de 8 bits/PGM y primitivas de texto/rectángulos.
 Binarios estáticos ARMv7 (`armv7-unknown-linux-musleabihf`) para Kindle
 PaperWhite 5 (1236 × 1648, 300 dpi). Sin NeoServer, backend ni sincronización.
@@ -58,6 +58,12 @@ El plugin `NeoReader.koplugin` se conserva como código histórico de las fases
     ni de terceros sin revisar antes las obligaciones de licencia. Las fuentes
     Droid Sans embebidas conservan su licencia Apache-2.0 en
     `engine/assets/DROID_FONT_LICENSE.txt`.
+14. **Versionado semántico y release.** `[workspace.package].version` es la
+    única fuente de versión y los crates usan `version.workspace = true`.
+    `0.0.x` interno, `0.x.0` hito funcional y `1.0.0` estable; tags anotados
+    `vX.Y.Z`, `CHANGELOG.md` en `[Unreleased]` durante desarrollo y sección
+    fechada al publicar, `main` siempre desplegable. Ver
+    `docs/decisions/0004-versionado-y-release.md`.
 
 ## Estructura de la documentación
 
@@ -73,16 +79,18 @@ docs/
 ├── risks.md                   # riesgos técnicos
 ├── roadmap.md                 # plan incremental
 ├── security.md                # restricciones y hallazgos de seguridad
-├── engine.md                  # motor Rust 0.2.0, CLI y build ARMv7
-├── app.md                     # aplicación autónoma 0.2.0
+├── engine.md                  # motor Rust 0.3.0, CLI y build ARMv7
+├── app.md                     # aplicación autónoma 0.3.0
 ├── decisions/
 │   ├── 0001-motor-de-lectura.md
 │   ├── 0002-motor-rust-desde-cero.md
-│   └── 0003-aplicacion-autonoma-rust.md
+│   ├── 0003-aplicacion-autonoma-rust.md
+│   └── 0004-versionado-y-release.md
 ├── assets/                    # capturas locales de verificación
 └── audits/
     ├── koreader-2026.07.1.md  # informe completo de auditoría histórica
-    └── entrega-0.2.0.md       # verificación en Kindle de app y motor 0.2.0
+    ├── entrega-0.2.0.md       # verificación histórica de app y motor 0.2.0
+    └── integracion-kindle-0.2.0.md # integración Kindle y verificación 0.3.0
 ```
 
 ## Plan de trabajo futuro
@@ -92,8 +100,13 @@ docs/
 - Commits con [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/):
   tipo, scope opcional y descripción en minúscula, sin punto final.
 - Un commit, un cambio coherente. No mezclar refactorizaciones con features.
+- En tareas largas, crear commits pequeños y coherentes en la rama de trabajo a
+  medida que se avanza.
 - No se abre una PR hasta que el usuario lo pida o la tarea esté lista para
   revisión.
+- Release: PR/commit de versión con `CHANGELOG.md` fechado, tag anotado
+  `vX.Y.Z` sobre `main`, notas y artefactos verificados. Un tag publicado no se
+  mueve ni se reutiliza.
 
 ## Verificación
 

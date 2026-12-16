@@ -1,8 +1,8 @@
-# NeoReader autónomo 0.2.0
+# NeoReader autónomo 0.3.0
 
-`neoreader-app` v0.2.0 es la primera aplicación autónoma de NeoReader para
+`neoreader-app` v0.3.0 es la aplicación autónoma de NeoReader para
 Kindle: no carga Lua, no usa módulos de KOReader, no lee sus ajustes ni
-escribe en sus directorios. Usa el motor Rust `neoreader-engine 0.2.0` y pinta
+escribe en sus directorios. Usa el motor Rust `neoreader-engine 0.3.0` y pinta
 su propia interfaz directamente en el framebuffer.
 
 ## Estructura
@@ -132,7 +132,8 @@ La biblioteca por defecto es `/mnt/us/documents` y puede cambiarse con
 - **Pantalla:** abre `/dev/fb0`, consulta `FBIOGET_FSCREENINFO` y
   `FBIOGET_VSCREENINFO`, exige 8 bits por píxel y hace `mmap` de la memoria del
   framebuffer. Escribe el bitmap de 8 bits respetando `line_length` (padding
-  incluido) y refresca con `MXCFB_SEND_UPDATE_MTK` (GC16/Full para la v0.2.0).
+  incluido) y refresca con `MXCFB_SEND_UPDATE_MTK` (GC16/Full o parcial según
+  el ajuste de refresco E-Ink).
   Activa el modo rápido con `MXCFB_SET_UPDATE_FLAGS_MTK`.
 - **Entrada:** lee eventos evdev (`EV_ABS`, `BTN_TOUCH`, `ABS_MT_TRACKING_ID`)
   y convierte el toque a coordenadas de pantalla. Por defecto usa

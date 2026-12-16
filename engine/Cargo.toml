@@ -1,9 +1,9 @@
 [package]
 name = "neoreader-engine"
-version = "0.2.0"
-edition = "2021"
+version.workspace = true
+edition.workspace = true
 description = "NeoReader from-scratch reading engine: TXT/HTML/EPUB, TOC, search, pagination, E-Ink/UI rendering"
-publish = false
+publish.workspace = true
 
 [lib]
 name = "neoreader_engine"

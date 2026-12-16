@@ -1,12 +1,12 @@
-# Motor de lectura Rust 0.2.0
+# Motor de lectura Rust 0.3.0
 
 `neoreader-engine` es el motor propio de NeoReader: lectura, maquetación,
 paginación y render de páginas en Rust, sin KOReader, crengine, MuPDF ni
-FreeType. La versión 0.2.0 añade índice TOC, búsqueda, primitivas de dibujo y marcado
-de páginas (resaltado de búsqueda y subrayados persistentes) para que la
-aplicación autónoma pueda construir su propia interfaz.
+FreeType. La versión 0.3.0 añade sobre 0.2.0 el marcado incremental de páginas,
+la sonda rápida de metadatos EPUB, el benchmark de corpus y el mapa exacto
+carácter→página para marcadores y búsqueda.
 
-## Novedades 0.2.0 respecto a 0.1.0
+## Novedades 0.3.0 respecto a 0.2.0
 
 - **TOC EPUB:** lee el NCX declarado en el OPF y mapea cada `content src` al
   bloque de inicio de su documento del spine. Si no hay NCX, genera el índice a
@@ -54,7 +54,7 @@ Incluido:
 - Render a bitmap gris de 8 bits y salida PGM.
 - API pública, CLI y pruebas.
 
-Fuera de 0.2.0:
+Fuera de 0.3.0:
 
 - Imágenes, CSS, fuentes incrustadas, ligaduras/shaping completo.
 - Justificación, partición silábica y búsqueda con índices.
@@ -162,8 +162,8 @@ CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_LINKER="$RLD" \
 
 Salidas estáticas:
 
-- `neoreader` (`neoreader-app 0.2.0`, ~1,4 MB) — app autónoma.
-- `neoreader-engine` (`neoreader-engine 0.2.0`, ~1,3 MB) — CLI del motor.
+- `neoreader` (`neoreader-app 0.3.0`, ~1,4 MB) — app autónoma.
+- `neoreader-engine` (`neoreader-engine 0.3.0`, ~1,3 MB) — CLI del motor.
 
 ## Próximos hitos del motor
 

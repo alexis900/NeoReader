@@ -121,6 +121,18 @@ oscuro persistido, sin pasar por KOReader.
   bloques, 220 páginas) en x86_64 release:
   `meta 3,6 ms · open 8,0 ms · paginate 26,0 ms · render 6,0 ms · marks 2,5 ms`.
 
+## Release 0.3.0 (verificación posterior)
+
+- Binario desplegado: `/mnt/us/neoreader/neoreader`, SHA-256
+  `e1fea4cd12923141e96af3020ae9fc28ac72f6d206edfaedc7bbddf78191f9a5`.
+- `neoreader --version` en el Kindle responde `neoreader 0.3.0`.
+- App activa PID `27045`; Dropbear propio PID `27069` en `10.0.1.31:2222`.
+- Snapshot ARM `verify-030/home.pgm` (1236 × 1648, tinta 2,52 %) generado con
+  el binario 0.3.0.
+- Versión única de workspace `0.3.0` heredada por `neoreader-app` y
+  `neoreader-engine`, `Cargo.lock` actualizado, `CHANGELOG.md` fechado y ADR
+  0004 de versionado/release.
+
 ## Pruebas
 
 ```text

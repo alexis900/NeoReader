@@ -9,6 +9,7 @@ use neoreader_app::platform::light;
 use neoreader_app::platform::ssh;
 use neoreader_app::platform::wifi;
 use neoreader_app::{scan_library, App, AppConfig, APP_VERSION};
+use neoreader_engine::ENGINE_VERSION;
 
 struct Options {
     library: PathBuf,
@@ -48,7 +49,7 @@ impl Default for Options {
 
 fn usage() -> String {
     format!(
-        "neoreader {APP_VERSION} — standalone NeoReader for Kindle (engine 0.2.0)
+        "neoreader {APP_VERSION} — standalone NeoReader for Kindle (engine {ENGINE_VERSION})
 
 USAGE:
     neoreader [OPTIONS]

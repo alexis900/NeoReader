@@ -6,6 +6,8 @@ Todas las versiones notables se documentan aquí. El formato sigue
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-16
+
 ### Added
 
 - **E-Ink y rendimiento**:
@@ -107,6 +109,13 @@ Todas las versiones notables se documentan aquí. El formato sigue
   `/mnt/us/neoreader/settings/SSH/` y limpieza de firewall/proceso al salir.
   La app lo arranca, lo detiene y lo controla desde el interruptor
   **Servidor SSH** de Ajustes (`ssh_server` en `settings.tsv`).
+
+### Changed
+
+- **Versionado de workspace:** versión única en `[workspace.package]`
+  (`0.3.0`) heredada por `neoreader-engine` y `neoreader-app`, dependencia
+  interna por workspace y política de SemVer/tags/CHANGELOG en
+  `docs/decisions/0004-versionado-y-release.md`.
 
 ## [0.2.0] - 2026-12-16
 
