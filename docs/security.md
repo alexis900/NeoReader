@@ -23,7 +23,7 @@ En el dispositivo auditado, `settings.reader.lua` contiene:
 ["SSH_force_kill_clients"] = true,
 ```
 
-El plugin `SSH.koplugin` arranca Dropbear con `-n` cuando
+El servidor SSH del entorno de pruebas arranca Dropbear con `-n` cuando
 `allow_no_password` está activo y abre el puerto 2222. Esto permitió la
 auditoría y el despliegue de la demo, pero es una configuración de desarrollo:
 
@@ -33,24 +33,7 @@ auditoría y el despliegue de la demo, pero es una configuración de desarrollo:
 
 No se ha incluido ninguna contraseña, clave o token en el repositorio.
 
-## 3. Cambios realizados para la release 0.3.0
-
-Con autorización explícita del usuario para crear y mostrar una primera versión:
-
-- se copió `NeoReader.koplugin` en `/mnt/us/koreader/plugins/`;
-- se hizo copia de seguridad de `settings.reader.lua` en
-  `/mnt/us/koreader/settings.reader.lua.pre-neoreader`;
-- se cambió `start_with` de `homescreen_simpleui` a `filemanager`;
-- se añadió `simpleui` a `plugins_disabled` para evitar conflicto entre ambas
-  interfaces;
-- se lanzó KOReader por SSH para verificar la Home;
-- se generó una captura de pantalla de verificación.
-
-Estos cambios afectan solo a la configuración del Kindle de pruebas. Para
-volver al estado anterior basta restaurar
-`/mnt/us/koreader/settings.reader.lua.pre-neoreader` y reiniciar KOReader.
-
-## 4. Principios para el código futuro
+## 3. Principios para el código futuro
 
 - Sin secretos en el repositorio (claves, certificados, `.env`, tokens).
 - Sin red, backend, NeoServer ni sincronización en esta fase.

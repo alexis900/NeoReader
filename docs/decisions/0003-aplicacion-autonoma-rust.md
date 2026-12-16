@@ -9,11 +9,9 @@
 ## Decisión
 
 NeoReader deja de ser compatible con KOReader. La aplicación objetivo es un
-binario Rust autónomo que no carga Lua, no usa `UIManager`, widgets, ajustes,
-sidecars ni plugins de KOReader y no necesita que `/mnt/us/koreader` exista.
+binario Rust autónomo que no carga Lua, no usa `UIManager`, widgets, ajustes ni
+sidecars de KOReader y no necesita que `/mnt/us/koreader` exista.
 
-La UI plugin `NeoReader.koplugin` queda como artefacto histórico en el
-repositorio y no forma parte de la arquitectura objetivo de la 0.2.0.
 
 ## Consecuencias
 

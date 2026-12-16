@@ -90,8 +90,8 @@ Medidas de diseño:
   `CoverBrowser`.
 - Evitar buffers de imagen propios duplicados; dibujar con `BlitBuffer`/widgets
   de KOReader.
-- El plugin de UI existente (`simpleui`) ocupa 14,8 MB y 111 382 líneas; el
-  tamaño de código y el número de módulos cargados son un factor a vigilar.
+- El tamaño de código y el número de módulos cargados son un factor a vigilar
+  en un dispositivo con memoria limitada.
 
 ## 8. Navegación rápida
 

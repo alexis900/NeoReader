@@ -1,12 +1,10 @@
 # ADR 0002 — Motor de lectura propio en Rust
 
-- **Estado:** aceptada por decisión explícita del producto (sustituye la
-  recomendación de no escribir motor propio de ADR 0001); actualizada en 0.2.0
-  para servir a la aplicación autónoma sin KOReader (ADR 0003)
+- **Estado:** aceptada por decisión explícita del producto; actualizada en
+  0.2.0 para servir a la aplicación autónoma sin KOReader (ADR 0003)
 - **Fecha:** 2026-12-16
 - **Ámbito:** `engine/` (`neoreader-engine` 0.2.0)
 - **Relacionado:** `docs/engine.md`, `docs/app.md`,
-  `docs/decisions/0001-motor-de-lectura.md`,
   `docs/decisions/0003-aplicacion-autonoma-rust.md`
 
 ## Decisión
@@ -48,12 +46,8 @@ propio del repositorio.
 
 ## Consecuencias
 
-- Se abandona la restricción anterior de "no escribir motor desde cero";
-  ADR 0001 queda como registro histórico y sus riesgos siguen siendo válidos.
+- Se abandona la restricción anterior de "no escribir motor desde cero".
 - La aplicación `app/` usa el motor directamente y dibuja su propia interfaz
-  sobre el framebuffer; no se usa `ReaderUI`, `services/reader.lua` ni ningún
-  complemento de KOReader.
-- La UI plugin `NeoReader.koplugin` queda como código histórico y no es el
-  objetivo de la 0.2.0.
+  sobre el framebuffer; no se usa `ReaderUI` ni `services/reader.lua`.
 - La licencia del repositorio sigue pendiente de decisión; las fuentes
   embebidas conservan su licencia Apache-2.0 y las dependencias las suyas.

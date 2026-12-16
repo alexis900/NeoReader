@@ -4,18 +4,9 @@
 
 - [x] Auditoría de KOReader `v2026.07.1` en Kindle PaperWhite 5.
 - [x] Inventario de arquitectura, módulos, widgets, navegación, refresco,
-  plugins, biblioteca y lector.
+  biblioteca y lector.
 - [x] Comparativa de alternativas de integración y auditoría de reutilización.
 - [x] Requisitos E-Ink, identidad visual, riesgos y seguridad.
-
-## Fases 1–5 — Plugin KOReader histórico (v0.1.0/v0.2.0, cerrado)
-
-- [x] `NeoReader.koplugin` con Home, Biblioteca, Colecciones, Progreso,
-  Marcadores, Ajustes e i18n ES/EN.
-- [x] Verificación del plugin en Kindle y capturas locales.
-- [x] Decisión posterior: abandonar la compatibilidad KOReader y construir una
-  aplicación Rust autónoma (ADR 0003). Estas fases quedan como registro
-  histórico y no tienen trabajo pendiente en la arquitectura actual.
 
 ## Fase 6 — Motor Rust propio (0.1.0 → 0.2.0, completada)
 

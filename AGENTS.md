@@ -17,8 +17,6 @@ paginación, render a bitmap de 8 bits/PGM y primitivas de texto/rectángulos.
 Binarios estáticos ARMv7 (`armv7-unknown-linux-musleabihf`) para Kindle
 PaperWhite 5 (1236 × 1648, 300 dpi). Sin NeoServer, backend ni sincronización.
 
-El plugin `NeoReader.koplugin` se conserva como código histórico de las fases
-0–1 y no forma parte de la arquitectura objetivo.
 
 ## Reglas permanentes
 
@@ -75,27 +73,20 @@ El plugin `NeoReader.koplugin` se conserva como código histórico de las fases
 
 ```text
 docs/
-├── architecture.md            # arquitectura histórica de KOReader 2026.07.1
-├── integration-options.md     # alternativas históricas de integración
-├── engine-port.md             # frontera de motor y cambio futuro
-├── ui-reuse.md                # reutilización histórica de UI
-├── neoreader-design.md        # diseño modular propuesto inicial
 ├── eink.md                    # requisitos y política de refresco
 ├── visual-identity.md         # identidad Neo minimalista
-├── risks.md                   # riesgos técnicos
 ├── roadmap.md                 # plan incremental
 ├── security.md                # restricciones y hallazgos de seguridad
+├── i18n.md                    # catálogos ES/EN y cómo añadir idiomas
 ├── engine.md                  # motor Rust 0.12.0, CLI y build ARMv7
 ├── app.md                     # aplicación autónoma 0.12.0
 ├── decisions/
-│   ├── 0001-motor-de-lectura.md
 │   ├── 0002-motor-rust-desde-cero.md
 │   ├── 0003-aplicacion-autonoma-rust.md
 │   └── 0004-versionado-y-release.md
 ├── assets/                    # logo versionado y capturas locales de verificación
 ├── screenshots/               # capturas de ejemplo versionadas de la app
 └── audits/
-    ├── koreader-2026.07.1.md  # informe completo de auditoría histórica
     ├── entrega-0.2.0.md       # verificación histórica de app y motor 0.2.0
     └── integracion-kindle-0.2.0.md # integración Kindle y verificaciones 0.3.0–0.12.0
 ```
