@@ -2,17 +2,17 @@
 
 NeoReader es una aplicación de lectura autónoma para Kindle escrita en Rust.
 No es compatible con KOReader: no usa complementos, widgets, ajustes, sidecars
-ni datos de KOReader. `engine/` (`neoreader-engine 0.3.0`) hace la lectura,
-maquetación, paginación y render; `app/` (`neoreader-app 0.3.0`) implementa su
+ni datos de KOReader. `engine/` (`neoreader-engine 0.4.0`) hace la lectura,
+maquetación, paginación y render; `app/` (`neoreader-app 0.4.0`) implementa su
 propia interfaz, biblioteca, persistencia y acceso a framebuffer/evdev.
 
 ## Estado
 
-**0.3.0.** Aplicación autónoma Rust `neoreader 0.3.0` con pantallas propias
+**0.4.0.** Aplicación autónoma Rust `neoreader 0.4.0` con pantallas propias
 (Home, Biblioteca, Lector, Ajustes), datos bajo `/mnt/us/neoreader/data/`,
 framebuffer
 directo con ioctls mxcfb MTK y entrada táctil evdev. Motor `neoreader-engine
-0.3.0`: TXT/HTML/XHTML/EPUB sin DRM, TOC (NCX/encabezados), búsqueda, layout,
+0.4.0`: TXT/HTML/XHTML/EPUB sin DRM, TOC (NCX/encabezados), búsqueda, layout,
 paginación, render a bitmap de 8 bits/PGM y primitivas de texto/rectángulos.
 Binarios estáticos ARMv7 (`armv7-unknown-linux-musleabihf`) para Kindle
 PaperWhite 5 (1236 × 1648, 300 dpi). Sin NeoServer, backend ni sincronización.
@@ -43,8 +43,9 @@ El plugin `NeoReader.koplugin` se conserva como código histórico de las fases
    usar dimensiones de configuración/framebuffer y opciones `--width/--height`.
 7. **Formatos propios.** TXT, HTML/XHTML y EPUB sin DRM. No se añade DRM,
    PDF, DjVu, MOBI/AZW3 ni KFX sin decisión expresa.
-8. **Dependencias mínimas.** `engine/` usa `fontdue` y `zip`; `app/` usa el
-   motor y `libc`. Cualquier dependencia nueva debe justificarse.
+8. **Dependencias mínimas.** `engine/` usa `fontdue`, `zip` e `image` (solo
+   PNG/JPEG); `app/` usa el motor y `libc`. Cualquier dependencia nueva debe
+   justificarse.
 9. **Sin secretos.** Nunca se versionan claves, certificados, tokens, `.env`
    reales ni contraseñas. La auditoría del Kindle es en modo solo lectura.
 10. **Imágenes fuera de Git.** Las capturas y PGM de verificación
@@ -56,8 +57,8 @@ El plugin `NeoReader.koplugin` se conserva como código histórico de las fases
     código en inglés.
 13. **Licencia pendiente.** KOReader es AGPLv3. No se copia código de KOReader
     ni de terceros sin revisar antes las obligaciones de licencia. Las fuentes
-    Droid Sans embebidas conservan su licencia Apache-2.0 en
-    `engine/assets/DROID_FONT_LICENSE.txt`.
+    Droid Sans (Apache-2.0) y Liberation Serif/Mono (SIL OFL 1.1) embebidas
+    conservan sus licencias en `engine/assets/`.
 14. **Versionado semántico y release.** `[workspace.package].version` es la
     única fuente de versión y los crates usan `version.workspace = true`.
     `0.0.x` interno, `0.x.0` hito funcional y `1.0.0` estable; tags anotados
@@ -79,8 +80,8 @@ docs/
 ├── risks.md                   # riesgos técnicos
 ├── roadmap.md                 # plan incremental
 ├── security.md                # restricciones y hallazgos de seguridad
-├── engine.md                  # motor Rust 0.3.0, CLI y build ARMv7
-├── app.md                     # aplicación autónoma 0.3.0
+├── engine.md                  # motor Rust 0.4.0, CLI y build ARMv7
+├── app.md                     # aplicación autónoma 0.4.0
 ├── decisions/
 │   ├── 0001-motor-de-lectura.md
 │   ├── 0002-motor-rust-desde-cero.md
@@ -90,7 +91,7 @@ docs/
 └── audits/
     ├── koreader-2026.07.1.md  # informe completo de auditoría histórica
     ├── entrega-0.2.0.md       # verificación histórica de app y motor 0.2.0
-    └── integracion-kindle-0.2.0.md # integración Kindle y verificación 0.3.0
+    └── integracion-kindle-0.2.0.md # integración Kindle y verificaciones 0.3.0/0.4.0
 ```
 
 ## Plan de trabajo futuro

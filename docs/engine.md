@@ -1,12 +1,12 @@
-# Motor de lectura Rust 0.3.0
+# Motor de lectura Rust 0.4.0
 
 `neoreader-engine` es el motor propio de NeoReader: lectura, maquetación,
 paginación y render de páginas en Rust, sin KOReader, crengine, MuPDF ni
-FreeType. La versión 0.3.0 añade sobre 0.2.0 el marcado incremental de páginas,
-la sonda rápida de metadatos EPUB, el benchmark de corpus y el mapa exacto
-carácter→página para marcadores y búsqueda.
+FreeType. La versión 0.4.0 añade sobre 0.3.0 imágenes PNG/JPEG, estilos básicos
+HTML, alineación, justificación, sangría, espaciado de párrafos y familias de
+fuente Sans/Serif/Mono.
 
-## Novedades 0.3.0 respecto a 0.2.0
+## Novedades 0.4.0 respecto a 0.3.0
 
 - **TOC EPUB:** lee el NCX declarado en el OPF y mapea cada `content src` al
   bloque de inicio de su documento del spine. Si no hay NCX, genera el índice a
@@ -33,6 +33,16 @@ carácter→página para marcadores y búsqueda.
   `Engine::draw_text` con primer plano configurable (texto negro o blanco sobre
   fondo invertido), reutilizando las fuentes embebidas y el rasterizado del
   motor.
+- **Modelo enriquecido:** `Block` incluye `BlockStyle` (negrita, cursiva,
+  alineación y cita), `emphasis: Vec<StyleRange>` e `image: Option<ImageData>`;
+  `BlockKind::Image` conserva el orden de lectura.
+- **Imágenes y estilos:** decodificación PNG/JPEG propia con `image`, límite de
+  16 MP y lado máximo 1200 px, escalado en layout (`PlacedImage`) y render en
+  gris de 8 bits; `<em>/<i>`, `<strong>/<b>`, `<blockquote>`, listas, `align`
+  y `style` básico.
+- **Tipografía:** `LayoutConfig::{font_family, justify_text, paragraph_indent,
+  paragraph_gap}`, fuentes Sans (Droid Sans), Serif (Liberation Serif) y Mono
+  (Liberation Mono), cursiva sintética por glifo y justificación por palabra.
 - **CLI:** nuevos comandos `toc <libro>`, `search <libro> <texto>` y
   `bench <libro>...`; `info` informa del número de entradas de TOC.
 - Ejemplo EPUB actualizado con tres capítulos, NCX real y dos páginas de
@@ -54,7 +64,7 @@ Incluido:
 - Render a bitmap gris de 8 bits y salida PGM.
 - API pública, CLI y pruebas.
 
-Fuera de 0.3.0:
+Fuera de 0.4.0:
 
 - Imágenes, CSS, fuentes incrustadas, ligaduras/shaping completo.
 - Justificación, partición silábica y búsqueda con índices.
@@ -79,10 +89,12 @@ Dependencias mínimas:
 | Crate | Uso |
 |---|---|
 | `fontdue 0.9.5` | Parseo y rasterizado de glifos TrueType |
+| `image 0.25.10` | Decodificación PNG/JPEG (sin features por defecto) |
 | `zip 2.6.1` | Contenedor ZIP/EPUB y DEFLATE |
 
-Fuentes embebidas: **Droid Sans** y **Droid Sans Bold** (Apache-2.0), con
-licencia en `engine/assets/DROID_FONT_LICENSE.txt`.
+Fuentes embebidas: **Droid Sans** (Apache-2.0, licencia en
+`engine/assets/DROID_FONT_LICENSE.txt`) y **Liberation Serif/Mono**
+(SIL OFL 1.1, licencia en `engine/assets/LIBERATION_FONT_LICENSE.txt`).
 
 ## Arquitectura
 
@@ -138,12 +150,12 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-- Motor: 18 tests unitarios + 6 de integración = 24.
+- Motor: 22 tests unitarios + 6 de integración = 28.
 - Aplicación: 11 tests de flujo (Home con carrusel de portadas → Biblioteca →
   Lector → página, TOC, búsqueda con teclado ES/EN, marcadores, progreso,
-  subrayados, caché de páginas, política de refresco E-Ink, persistencia y
-  reapertura).
-- Total workspace: 35 tests, clippy `-D warnings` y formato limpios.
+  subrayados, caché de páginas, política de refresco E-Ink, perfiles y ajustes
+  de tipografía, persistencia y reapertura).
+- Total workspace: 39 tests, clippy `-D warnings` y formato limpios.
 - Ebook de ejemplo: 3 entradas TOC, búsqueda "rust", 14 bloques, 299 palabras,
   2 páginas en 1236 × 1648.
 - Verificado en Kindle con KOReader ausente de sus rutas activas; detalle en
@@ -162,12 +174,12 @@ CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_LINKER="$RLD" \
 
 Salidas estáticas:
 
-- `neoreader` (`neoreader-app 0.3.0`, ~1,4 MB) — app autónoma.
-- `neoreader-engine` (`neoreader-engine 0.3.0`, ~1,3 MB) — CLI del motor.
+- `neoreader` (`neoreader-app 0.4.0`) — app autónoma.
+- `neoreader-engine` (`neoreader-engine 0.4.0`) — CLI del motor.
 
 ## Próximos hitos del motor
 
-1. Imágenes y estilos básicos EPUB/HTML.
+1. CSS externo de EPUB y reglas por clase.
 2. Selección libre de texto por rango y anotaciones con notas.
 3. Caché persistente entre aperturas y optimización de memoria en PW5.
 4. Endurecimiento con corpus más amplio de EPUB reales.

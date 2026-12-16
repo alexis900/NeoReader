@@ -1,4 +1,4 @@
-# NeoReader Engine 0.3.0
+# NeoReader Engine 0.4.0
 
 Motor de lectura propio en Rust. La documentación completa está en
 [`../docs/engine.md`](../docs/engine.md).
@@ -13,5 +13,6 @@ cargo run --release -p neoreader-engine -- render examples/sample.epub --page 1 
 cargo run --release -p neoreader-engine -- bench examples/sample.epub
 ```
 
-Formatos: TXT, HTML/XHTML y EPUB sin DRM. Salida: páginas PGM de 8 bits,
-índice TOC, búsqueda y primitivas de dibujo de texto/rectángulos para la UI.
+Formatos: TXT, HTML/XHTML y EPUB sin DRM, con imágenes PNG/JPEG, estilos
+básicos y familias Sans/Serif/Mono. Salida: páginas PGM de 8 bits, índice TOC,
+búsqueda y primitivas de dibujo de texto/rectángulos para la UI.

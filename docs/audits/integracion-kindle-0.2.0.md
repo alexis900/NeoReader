@@ -133,10 +133,27 @@ oscuro persistido, sin pasar por KOReader.
   `neoreader-engine`, `Cargo.lock` actualizado, `CHANGELOG.md` fechado y ADR
   0004 de versionado/release.
 
+## Release 0.4.0 (verificación posterior)
+
+- Binario desplegado: `/mnt/us/neoreader/neoreader`, SHA-256
+  `abbc8c2bfdc84d1f65f10728d0cf89d141a23e13f9e37eeb9da3955bcdff6d88`.
+- `neoreader --version` en el Kindle responde `neoreader 0.4.0`.
+- App activa PID `28583`; Dropbear propio PID `28607` en `10.0.1.31:2222`.
+- Snapshots ARM en `/mnt/us/neoreader/verify-040/` (1236 × 1648):
+  - `text-settings.pgm`: Ajustes → Lectura → Texto con perfiles Compacto/
+    Normal/Grande, familias Sans/Serif/Mono, justificación, sangría y espacio
+    entre párrafos; única diferencia con el host en la zona de batería
+    (`x=999..1088`, `y=69..88`).
+  - `rich-default.pgm`: HTML con imagen PNG local, cursiva, negrita, línea
+    centrada, cita con sangría y párrafo posterior; **0 píxeles** de
+    diferencia frente al host ignorando la batería.
+- Corpus mínimo de EPUB con imagen PNG generado en tests (`reads_images_from_epub_spine`).
+- `Cargo.lock` con `neoreader-app` y `neoreader-engine` en `0.4.0`.
+
 ## Pruebas
 
 ```text
 cargo fmt --all --check                                OK
 cargo clippy --workspace --all-targets -- -D warnings  OK
-cargo test --workspace                                 35 tests OK
+cargo test --workspace                                 39 tests OK
 ```

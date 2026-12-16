@@ -1,8 +1,8 @@
-# NeoReader autónomo 0.3.0
+# NeoReader autónomo 0.4.0
 
-`neoreader-app` v0.3.0 es la aplicación autónoma de NeoReader para
+`neoreader-app` v0.4.0 es la aplicación autónoma de NeoReader para
 Kindle: no carga Lua, no usa módulos de KOReader, no lee sus ajustes ni
-escribe en sus directorios. Usa el motor Rust `neoreader-engine 0.3.0` y pinta
+escribe en sus directorios. Usa el motor Rust `neoreader-engine 0.4.0` y pinta
 su propia interfaz directamente en el framebuffer.
 
 ## Estructura
@@ -66,9 +66,12 @@ app/
   - **General:** **Biblioteca** (subapartado: carpeta, libros, abrir y
     reescanear), Autoarranque NeoReader, Salir al sistema Kindle, Reposo
     automático y Suspender ahora.
-  - **Lectura:** Tema Neo B/N, Modo noche, Luz frontal, Zonas táctiles y
+  - **Lectura:** Tema Neo B/N, Modo noche, Luz frontal, Zonas táctiles,
     **Pantalla E-Ink** con **Refresco: Automático / Completo / Parcial**
-    (`refresh_mode` en `settings.tsv`).
+    (`refresh_mode` en `settings.tsv`) y **Texto** con perfiles de lectura
+    (**Compacto / Normal / Grande**), familia **Sans / Serif / Mono**,
+    tamaño, márgenes, interlineado, **Justificar texto**, **Sangría**
+    (0/1/2 em) y **Espacio entre párrafos** (0.0/0.5/1.0/1.5 em).
   - **Red:** subapartados **Wi-Fi** (estado, SSID/IP, activar/desactivar y
     actualizar) y **SSH** (interruptor del servidor propio).
   - **Sistema:** diagnóstico en vivo (batería, uptime, memoria), **Información**
@@ -76,8 +79,9 @@ app/
     de **Idioma: Español / English**.
 
   Autoarranque, Modo noche, Servidor SSH, tiempo de reposo, zonas táctiles,
-  refresco E-Ink, idioma y ajustes de texto (fuente, márgenes, interlineado) se
-  guardan en `settings.tsv`; el modo noche invierte toda la interfaz
+  refresco E-Ink, idioma y ajustes de texto (perfil, familia, tamaño, márgenes,
+  interlineado, justificación, sangría y espacio entre párrafos) se guardan en
+  `settings.tsv`; el modo noche invierte toda la interfaz
   y el lector, el servidor SSH se arranca o detiene al momento desde la app,
   la luz frontal usa `com.lab126.powerd` y Wi-Fi usa el servicio `wifid` del
   Kindle. La UI es completamente i18n ES/EN: los textos viven en
@@ -96,6 +100,26 @@ No hay migración, importación ni lectura de datos de KOReader. El progreso y e
 
 La biblioteca por defecto es `/mnt/us/documents` y puede cambiarse con
 `--library DIR`.
+
+## EPUB/HTML rico y tipografía
+
+- **Imágenes:** `img` en XHTML/EPUB y HTML local; PNG/JPEG se decodifican con
+  `image` a 8 bits, se limitan a 16 MP y 1200 px de lado máximo, se escalan y
+  centran conservando proporción. Si no se pueden resolver, se conserva el
+  texto alternativo `alt`.
+- **Estilos básicos:** `em`/`i` (cursiva sintética), `strong`/`b`, encabezados
+  `h1`–`h6`, listas con viñeta, `blockquote` con sangría a ambos lados y
+  alineación `center`/`right` con atributo `align` o `style`.
+- **Fuentes:** Sans (Droid Sans), Serif (Liberation Serif) y Mono (Liberation
+  Mono), embebidas con licencias Apache-2.0 y SIL OFL 1.1 en
+  `engine/assets/`.
+- **Tipografía configurable:** `LayoutConfig` incluye `font_family`,
+  `justify_text`, `paragraph_indent` (em) y `paragraph_gap` (em). Cambiar
+  cualquier ajuste de Texto repagina el libro manteniendo el bloque y guarda
+  `settings.tsv`.
+- **Perfiles:** Compacto (32 pt, márgenes 48, interlineado 1.30, párrafos
+  0.35 em), Normal (38 pt, 72, 1.45, 0.50) y Grande (46 pt, 84, 1.60, 0.65).
+  Ajustar a mano deja el perfil en `custom`.
 
 ## E-Ink y rendimiento
 
@@ -202,14 +226,15 @@ interactivo abierto.
 
 ## Verificación
 
-- `cargo test --workspace`: 35 tests (24 del motor + 11 de la aplicación).
+- `cargo test --workspace`: 39 tests (28 del motor + 11 de la aplicación).
 - `cargo clippy --workspace --all-targets -- -D warnings`: correcto.
 - `cargo fmt --all --check`: correcto.
 - Snapshots de host y Kindle verificados en 1236 × 1648: Home (con carrusel de
   portadas de 1, 2 y 3 libros y paginación), Biblioteca, Lector página 1/2
-  (progreso, marcador, subrayado, búsqueda resaltada), Marcadores y Ajustes
-  (claro, noche y Pantalla E-Ink); los PGM de Ajustes coinciden píxel a píxel
-  entre x86_64 y ARMv7.
+  (progreso, marcador, subrayado, búsqueda resaltada), Marcadores, Ajustes
+  (claro, noche, Pantalla E-Ink y Texto con perfiles/fuentes) y HTML rico con
+  imagen, cursiva, negrita, centrado, cita y texto justificado; los PGM de
+  Ajustes coinciden píxel a píxel entre x86_64 y ARMv7.
 - i18n: catálogos JSON ES/EN, cambio de idioma en Sistema y snapshots de Home
   y Settings en inglés y español verificados en x86_64 y ARMv7.
 - Integración Kindle verificada en dispositivo real: luz frontal `24 / 24`,
@@ -229,5 +254,5 @@ interactivo abierto.
 - Búsqueda/filtro y ordenación en la Biblioteca.
 - Portada real del EPUB (PNG/JPEG) combinada con la miniatura generada.
 - Selección de páginas según E-Ink y suspensión profunda.
-- Imágenes y estilos en EPUB.
+- CSS externo de EPUB y estilos por clase.
 - Gestión de energía/suspensión propia para uso diario sin KOReader.
