@@ -6,6 +6,7 @@ local InputContainer = require("ui/widget/container/inputcontainer")
 local BookmarksService = require("services/bookmarks")
 local Layout = require("components/layout")
 local Tokens = require("theme/tokens")
+local _ = require("i18n")
 
 local Screen = Device.screen
 
@@ -21,21 +22,21 @@ function Bookmarks:init()
     local group = Layout.vertical("left")
     local data = BookmarksService.getData(8)
 
-    local summary = data.total_annotations == 1 and "1 anotación en el historial"
-        or string.format("%d anotaciones en el historial", data.total_annotations)
-    Layout.header(group, content_w, "Marcadores", summary)
+    local summary = data.total_annotations == 1 and _("bookmarks.history_one")
+        or _("bookmarks.history_many", data.total_annotations)
+    Layout.header(group, content_w, _("bookmarks.title"), summary)
     table.insert(group, Layout.span(Tokens.space_lg))
 
     if #data.items == 0 then
         table.insert(group, Layout.text(
-            "No hay anotaciones guardadas en los libros del historial.",
+            _("bookmarks.empty"),
             Tokens.font_body, false, content_w))
     else
         for _, item in ipairs(data.items) do
-            local count_label = item.count == 1 and "1 anotación"
-                or string.format("%d anotaciones", item.count)
+            local label = item.count == 1 and _("bookmarks.count_one", item.title)
+                or _("bookmarks.count_many", item.title, item.count)
             table.insert(group, Layout.button(
-                string.format("%s  —  %s", item.title, count_label),
+                label,
                 content_w,
                 function()
                     if self.on_open_book then
@@ -49,7 +50,7 @@ function Bookmarks:init()
     end
 
     table.insert(group, Layout.span(Tokens.space_lg))
-    table.insert(group, Layout.button("Volver", content_w, function()
+    table.insert(group, Layout.button(_("common.back"), content_w, function()
         if self.on_back then self.on_back() end
     end, { show_parent = self }))
 

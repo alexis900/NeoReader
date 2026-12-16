@@ -1,7 +1,7 @@
-local _ = require("gettext")
+local _ = require("i18n")
 
 return {
-    fullname = _("NeoReader"),
-    description = _("Interfaz Neo minimalista para KOReader"),
+    fullname = "NeoReader",
+    description = _("app.description"),
     version = "0.2.0",
 }

@@ -6,6 +6,7 @@ local InputContainer = require("ui/widget/container/inputcontainer")
 local Layout = require("components/layout")
 local ProgressService = require("services/progress")
 local Tokens = require("theme/tokens")
+local _ = require("i18n")
 
 local Screen = Device.screen
 
@@ -21,20 +22,20 @@ function Progress:init()
     local group = Layout.vertical("left")
     local data = ProgressService.getData(6)
 
-    local summary = data.total == 1 and "1 libro en el historial"
-        or string.format("%d libros en el historial", data.total)
-    Layout.header(group, content_w, "Progreso", summary)
+    local summary = data.total == 1 and _("progress.history_one")
+        or _("progress.history_many", data.total)
+    Layout.header(group, content_w, _("progress.title"), summary)
     table.insert(group, Layout.span(Tokens.space_lg))
 
     if #data.items == 0 then
-        table.insert(group, Layout.text("Todavía no hay lecturas registradas.", Tokens.font_body, false, content_w))
+        table.insert(group, Layout.text(_("progress.empty"), Tokens.font_body, false, content_w))
     else
         for _, item in ipairs(data.items) do
-            local label = item.title
+            local label
             if item.progress then
-                label = string.format("%s  —  %d%%", item.title, item.progress)
+                label = _("progress.percent", item.title, item.progress)
             else
-                label = item.title .. "  —  sin progreso"
+                label = _("progress.no_progress", item.title)
             end
             table.insert(group, Layout.button(
                 label,
@@ -51,7 +52,7 @@ function Progress:init()
     end
 
     table.insert(group, Layout.span(Tokens.space_lg))
-    table.insert(group, Layout.button("Volver", content_w, function()
+    table.insert(group, Layout.button(_("common.back"), content_w, function()
         if self.on_back then self.on_back() end
     end, { show_parent = self }))
 

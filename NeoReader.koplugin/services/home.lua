@@ -3,8 +3,10 @@
 
 local M = {}
 
+local _ = require("i18n")
+
 local function basenameWithoutExtension(name)
-    if not name then return "Libro" end
+    if not name then return _("common.book") end
     return (name:gsub("%.[^%.]+$", ""))
 end
 

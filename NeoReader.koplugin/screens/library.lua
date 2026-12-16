@@ -8,6 +8,7 @@ local FrameContainer = require("ui/widget/container/framecontainer")
 local InputContainer = require("ui/widget/container/inputcontainer")
 local TitleBar = require("ui/widget/titlebar")
 local lfs = require("libs/libkoreader-lfs")
+local _ = require("i18n")
 
 local Screen = Device.screen
 
@@ -40,7 +41,7 @@ function Library:init()
         width = Screen:getWidth(),
         fullscreen = true,
         align = "center",
-        title = "Biblioteca",
+        title = _("library.title"),
         subtitle = "",
         left_icon = "home",
         left_icon_tap_callback = function()

@@ -50,6 +50,7 @@
 - [x] `screens/progress.lua` con historial y progreso desde `DocSettings`.
 - [x] `screens/bookmarks.lua` como resumen de anotaciones del historial.
 - [x] `screens/settings.lua` con autoarranque y modo noche funcionales.
+- [x] i18n ES/EN con detección desde KOReader y override de desarrollo.
 - [ ] Estadísticas agregadas de `ReaderStatistics`/`readerprogress.lua`.
 - [ ] `screens/bookmarks.lua` con detalle y salto a la anotación.
 - [ ] Tokens de tema completos y componentes reutilizables.

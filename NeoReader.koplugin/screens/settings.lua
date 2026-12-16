@@ -15,6 +15,7 @@ local VerticalSpan = require("ui/widget/verticalspan")
 local logger = require("logger")
 
 local Tokens = require("theme/tokens")
+local _ = require("i18n")
 
 local Screen = Device.screen
 
@@ -73,17 +74,17 @@ function Settings:init()
 
     local function autostart_label()
         local on = G_reader_settings:nilOrTrue("neoreader_autostart")
-        return "Autoarranque NeoReader: " .. (on and "activado" or "desactivado")
+        return _("settings.autostart", on and _("settings.enabled") or _("settings.disabled"))
     end
 
     local function night_mode_label()
         local on = G_reader_settings:isTrue("night_mode")
-        return "Modo noche: " .. (on and "activado" or "desactivado")
+        return _("settings.night_mode", on and _("settings.enabled") or _("settings.disabled"))
     end
 
     local group = VerticalGroup:new{ align = "left" }
     table.insert(group, VerticalSpan:new{ width = Tokens.space_lg })
-    table.insert(group, text_widget("Ajustes", Tokens.font_title, true, content_w))
+    table.insert(group, text_widget(_("settings.title"), Tokens.font_title, true, content_w))
     table.insert(group, VerticalSpan:new{ width = Tokens.space_xs })
     table.insert(group, text_widget("NeoReader " .. Tokens.version, Tokens.font_body, false, content_w))
     table.insert(group, VerticalSpan:new{ width = Tokens.space_md })
@@ -95,13 +96,13 @@ function Settings:init()
     table.insert(group, VerticalSpan:new{ width = Tokens.space_lg })
 
     local card_group = VerticalGroup:new{ align = "left" }
-    table.insert(card_group, row("Dispositivo", Device.model or "Kindle", inner_w))
+    table.insert(card_group, row(_("settings.device"), Device.model or "Kindle", inner_w))
     table.insert(card_group, VerticalSpan:new{ width = Tokens.space_md })
-    table.insert(card_group, row("Pantalla", string.format("%d × %d", screen_w, screen_h), inner_w))
+    table.insert(card_group, row(_("settings.screen"), string.format("%d × %d", screen_w, screen_h), inner_w))
     table.insert(card_group, VerticalSpan:new{ width = Tokens.space_md })
-    table.insert(card_group, row("Motor", "KOReader " .. tostring(version), inner_w))
+    table.insert(card_group, row(_("settings.engine"), "KOReader " .. tostring(version), inner_w))
     table.insert(card_group, VerticalSpan:new{ width = Tokens.space_md })
-    table.insert(card_group, row("Tema", "Neo B/N", inner_w))
+    table.insert(card_group, row(_("settings.theme"), _("settings.theme_value"), inner_w))
 
     table.insert(group, FrameContainer:new{
         width = content_w,
@@ -114,7 +115,7 @@ function Settings:init()
     })
 
     table.insert(group, VerticalSpan:new{ width = Tokens.space_lg })
-    table.insert(group, text_widget("CONTROL", Tokens.font_section, true, content_w))
+    table.insert(group, text_widget(_("settings.controls"), Tokens.font_section, true, content_w))
     table.insert(group, VerticalSpan:new{ width = Tokens.space_sm })
 
     local autostart_btn
@@ -145,7 +146,7 @@ function Settings:init()
     table.insert(group, night_btn)
 
     table.insert(group, VerticalSpan:new{ width = Tokens.space_lg })
-    table.insert(group, neo_button("Volver", content_w, function()
+    table.insert(group, neo_button(_("common.back"), content_w, function()
         if self.on_close then
             self.on_close()
         else

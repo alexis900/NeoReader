@@ -1,11 +1,12 @@
 -- Read-only bookmarks/annotations adapter over ReadHistory + DocSettings.
 
 local lfs = require("libs/libkoreader-lfs")
+local _ = require("i18n")
 
 local M = {}
 
 local function basenameWithoutExtension(name)
-    if not name then return "Libro" end
+    if not name then return _("common.book") end
     return (name:gsub("%.[^%.]+$", ""))
 end
 

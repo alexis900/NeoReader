@@ -56,6 +56,9 @@ Información del dispositivo, pantalla, motor y tema, con controles funcionales
 para activar/desactivar el autoarranque de NeoReader y el modo noche, además
 del botón Volver.
 
+La UI inglesa se puede ver en `docs/assets/neoreader-home-en.png`; por defecto
+sigue el ajuste `language` de KOReader.
+
 ## Hallazgos que condicionan el diseño
 
 - La build instalada es **`v2026.07.1`** (`/mnt/us/koreader/version.log`,
@@ -84,6 +87,7 @@ del botón Volver.
 | [Diseño de NeoReader](docs/neoreader-design.md) | Estructura modular propuesta, servicios y router |
 | [E-Ink](docs/eink.md) | Refresco parcial, memoria, animaciones y navegación rápida |
 | [Identidad visual](docs/visual-identity.md) | Tema Neo minimalista, geometría, tipografía e iconografía B/N |
+| [i18n](docs/i18n.md) | Catálogos ES/EN, detección desde KOReader y cómo añadir idiomas |
 | [Riesgos técnicos](docs/risks.md) | Riesgos de versión, parcheo, plugins, memoria, licencia y seguridad |
 | [Roadmap](docs/roadmap.md) | Plan incremental y estado de la v0.2.0 |
 | [Seguridad](docs/security.md) | Restricciones, hallazgos y cambios de la demo |
@@ -96,6 +100,7 @@ NeoReader.koplugin/
 ├── _meta.lua
 ├── main.lua
 ├── app.lua
+├── i18n.lua
 ├── components/
 │   └── layout.lua
 ├── screens/

@@ -17,6 +17,7 @@ local VerticalSpan = require("ui/widget/verticalspan")
 
 local Tokens = require("theme/tokens")
 local HomeService = require("services/home")
+local _ = require("i18n")
 
 local Screen = Device.screen
 
@@ -82,7 +83,7 @@ function Home:buildLayout()
     table.insert(group, VerticalSpan:new{ width = Tokens.space_lg })
     table.insert(group, text_widget(Tokens.app_name, Tokens.font_title, true, content_w))
     table.insert(group, VerticalSpan:new{ width = Tokens.space_xs })
-    table.insert(group, text_widget("Lectura sin ruido", Tokens.font_body, false, content_w))
+    table.insert(group, text_widget(_("home.tagline"), Tokens.font_body, false, content_w))
     table.insert(group, VerticalSpan:new{ width = Tokens.space_md })
     table.insert(group, LineWidget:new{
         dimen = Geom:new{ w = content_w, h = Tokens.border_thick },
@@ -92,7 +93,7 @@ function Home:buildLayout()
     table.insert(group, VerticalSpan:new{ width = Tokens.space_lg })
 
     -- Continue reading card
-    table.insert(group, text_widget("CONTINUAR LEYENDO", Tokens.font_section, true, content_w))
+    table.insert(group, text_widget(_("home.continue_reading"), Tokens.font_section, true, content_w))
     table.insert(group, VerticalSpan:new{ width = Tokens.space_sm })
 
     local card_group = VerticalGroup:new{ align = "left" }
@@ -102,12 +103,12 @@ function Home:buildLayout()
         table.insert(card_group, VerticalSpan:new{ width = Tokens.space_xs })
         local meta = "KOReader"
         if last.progress then
-            meta = meta .. " · " .. tostring(last.progress) .. "% leído"
+            meta = _("home.read_percent", last.progress)
         end
         table.insert(card_group, text_widget(meta, Tokens.font_meta, false, inner_w))
         table.insert(card_group, VerticalSpan:new{ width = Tokens.space_sm })
         table.insert(card_group, neo_button{
-            text = "Abrir libro",
+            text = _("home.open_book"),
             width = inner_w,
             show_parent = self,
             callback = function()
@@ -118,7 +119,7 @@ function Home:buildLayout()
         })
     else
         table.insert(card_group, text_widget(
-            "Todavía no hay libros abiertos en KOReader.", Tokens.font_body, false, inner_w))
+            _("home.no_recent"), Tokens.font_body, false, inner_w))
     end
 
     local card = FrameContainer:new{
@@ -135,7 +136,7 @@ function Home:buildLayout()
     table.insert(group, VerticalSpan:new{ width = Tokens.space_lg })
 
     -- Quick actions (2-column grid)
-    table.insert(group, text_widget("EXPLORAR", Tokens.font_section, true, content_w))
+    table.insert(group, text_widget(_("home.explore"), Tokens.font_section, true, content_w))
     table.insert(group, VerticalSpan:new{ width = Tokens.space_sm })
     local half_w = math.floor((content_w - Tokens.grid_gap) / 2)
     local function action_button(label, callback)
@@ -150,27 +151,27 @@ function Home:buildLayout()
         return neo_button(opts)
     end
     table.insert(group, action_row(
-        action_button("Biblioteca", function()
+        action_button(_("home.library"), function()
             if self.on_open_library then self.on_open_library() end
         end),
-        action_button("Colecciones", function()
+        action_button(_("home.collections"), function()
             if self.on_open_collections then self.on_open_collections() end
         end),
         Tokens.grid_gap
     ))
     table.insert(group, VerticalSpan:new{ width = Tokens.space_sm })
     table.insert(group, action_row(
-        action_button("Progreso", function()
+        action_button(_("home.progress"), function()
             if self.on_open_progress then self.on_open_progress() end
         end),
-        action_button("Marcadores", function()
+        action_button(_("home.bookmarks"), function()
             if self.on_open_bookmarks then self.on_open_bookmarks() end
         end),
         Tokens.grid_gap
     ))
     table.insert(group, VerticalSpan:new{ width = Tokens.space_sm })
     table.insert(group, neo_button{
-        text = "Ajustes",
+        text = _("home.settings"),
         width = content_w,
         show_parent = self,
         padding = Tokens.button_padding_sm,
@@ -181,8 +182,7 @@ function Home:buildLayout()
     })
 
     table.insert(group, VerticalSpan:new{ width = Tokens.space_md })
-    local stats = string.format(
-        "Historial: %d · Colecciones: %d",
+    local stats = _("home.history_stats",
         self.data.history_count or 0,
         self.data.collection_count or 0
     )
@@ -196,7 +196,7 @@ function Home:buildLayout()
     })
     table.insert(group, VerticalSpan:new{ width = Tokens.space_sm })
     table.insert(group, text_widget(
-        string.format("NeoReader %s · %dx%d", Tokens.version, screen_w, screen_h),
+        _("home.footer", Tokens.version, screen_w, screen_h),
         Tokens.font_meta, false, content_w))
 
     return FrameContainer:new{

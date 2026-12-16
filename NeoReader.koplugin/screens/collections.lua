@@ -6,6 +6,7 @@ local ReadCollection = require("readcollection")
 
 local Layout = require("components/layout")
 local Tokens = require("theme/tokens")
+local _ = require("i18n")
 
 local Screen = Device.screen
 
@@ -32,12 +33,13 @@ function Collections:init()
         return oa < ob
     end)
 
-    local summary = #names == 1 and "1 colección" or string.format("%d colecciones", #names)
-    Layout.header(group, content_w, "Colecciones", summary)
+    local summary = #names == 1 and _("collections.count_one")
+        or _("collections.count_many", #names)
+    Layout.header(group, content_w, _("collections.title"), summary)
     table.insert(group, Layout.span(Tokens.space_lg))
 
     if #names == 0 then
-        table.insert(group, Layout.text("No hay colecciones todavía.", Tokens.font_body, false, content_w))
+        table.insert(group, Layout.text(_("collections.empty"), Tokens.font_body, false, content_w))
     else
         for i, name in ipairs(names) do
             if i > 6 then break end
@@ -57,13 +59,13 @@ function Collections:init()
         end
         if #names > 6 then
             table.insert(group, Layout.text(
-                string.format("Y %d colecciones más.", #names - 6),
+                _("collections.more", #names - 6),
                 Tokens.font_meta, false, content_w))
         end
     end
 
     table.insert(group, Layout.span(Tokens.space_lg))
-    table.insert(group, Layout.button("Volver", content_w, function()
+    table.insert(group, Layout.button(_("common.back"), content_w, function()
         if self.on_back then self.on_back() end
     end, { show_parent = self }))
 

@@ -7,6 +7,7 @@ local lfs = require("libs/libkoreader-lfs")
 
 local Layout = require("components/layout")
 local Tokens = require("theme/tokens")
+local _ = require("i18n")
 
 local Screen = Device.screen
 
@@ -15,7 +16,7 @@ local Collection = InputContainer:extend{
 }
 
 local function titleOf(item)
-    local text = item.text or (item.file and item.file:match("([^/]+)$")) or "Libro"
+    local text = item.text or (item.file and item.file:match("([^/]+)$")) or _("common.book")
     return (text:gsub("%.[^%.]+$", ""))
 end
 
@@ -39,12 +40,13 @@ function Collection:init()
         end
     end
 
-    local summary = #items == 1 and "1 libro" or string.format("%d libros", #items)
+    local summary = #items == 1 and _("collection.count_one")
+        or _("collection.count_many", #items)
     Layout.header(group, content_w, name, summary)
     table.insert(group, Layout.span(Tokens.space_lg))
 
     if #items == 0 then
-        table.insert(group, Layout.text("Esta colección está vacía.", Tokens.font_body, false, content_w))
+        table.insert(group, Layout.text(_("collection.empty"), Tokens.font_body, false, content_w))
     else
         for i, item in ipairs(items) do
             if i > 6 then break end
@@ -62,13 +64,13 @@ function Collection:init()
         end
         if #items > 6 then
             table.insert(group, Layout.text(
-                string.format("Y %d libros más.", #items - 6),
+                _("collection.more", #items - 6),
                 Tokens.font_meta, false, content_w))
         end
     end
 
     table.insert(group, Layout.span(Tokens.space_lg))
-    table.insert(group, Layout.button("Volver", content_w, function()
+    table.insert(group, Layout.button(_("common.back"), content_w, function()
         if self.on_back then self.on_back() end
     end, { show_parent = self }))
 

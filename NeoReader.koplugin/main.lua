@@ -5,6 +5,7 @@
 local UIManager = require("ui/uimanager")
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
 local logger = require("logger")
+local _ = require("i18n")
 
 local App = require("app")
 
@@ -33,7 +34,7 @@ function NeoReader:onDispatcherRegisterActions()
         Dispatcher:registerAction("neoreader_home", {
             category = "none",
             event = "OpenNeoReader",
-            title = "Abrir NeoReader",
+            title = _("menu.open_neoreader"),
             general = true,
         })
         NeoReader._action_registered = true
@@ -43,7 +44,7 @@ end
 function NeoReader:addToMainMenu(menu_items)
     if self.ui and self.ui.document then return end
     menu_items.neoreader_home = {
-        text = "Abrir NeoReader",
+        text = _("menu.open_neoreader"),
         sorting_hint = "tools",
         callback = function()
             App.showHome(self)
