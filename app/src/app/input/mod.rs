@@ -78,6 +78,7 @@ impl App {
             | Action::CycleParagraphGap
             | Action::ExitToKindle => self.tap_settings(action),
             Action::ToggleWifi
+            | Action::ToggleAirplaneMode
             | Action::RefreshWifi
             | Action::OpenWifiNetworks
             | Action::ScanWifi

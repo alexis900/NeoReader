@@ -3,7 +3,7 @@ use crate::app::prelude::*;
 impl App {
     pub(crate) fn tap_wifi(&mut self, action: Action) -> bool {
         match action {
-            Action::ToggleWifi => {
+            Action::ToggleWifi | Action::ToggleAirplaneMode => {
                 let enabled = !self.wifi_status.enabled;
                 self.wifi_status.enabled = enabled;
                 if !enabled {

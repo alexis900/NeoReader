@@ -63,6 +63,11 @@ fn quick_settings_panel_controls_and_persistence() {
     assert_ne!(app.wifi_status().enabled, wifi_before);
     assert_eq!(app.take_wifi_change(), Some(!wifi_before));
     let _ = app.render();
+    let wifi_after = app.wifi_status().enabled;
+    assert!(app.tap(617, 902)); // Modo avión toggle
+    assert_ne!(app.wifi_status().enabled, wifi_after);
+    assert_eq!(app.take_wifi_change(), Some(!wifi_after));
+    let _ = app.render();
     assert!(app.tap(895, 902));
     assert!(!app.settings().ssh_server);
     let _ = app.render();

@@ -330,6 +330,38 @@ impl App {
         left
     }
 
+    pub(crate) fn draw_wifi_icon_indicator(
+        &self,
+        bitmap: &mut Bitmap,
+        right_edge: i32,
+        top: i32,
+    ) -> i32 {
+        let icon = if self.wifi_status.enabled {
+            Icon::Wifi
+        } else {
+            Icon::WifiOff
+        };
+        let size = 32;
+        let left = right_edge - size;
+        icons::draw(bitmap, icon, left, top, size, 0);
+        left
+    }
+
+    pub(crate) fn draw_status_indicators(
+        &self,
+        bitmap: &mut Bitmap,
+        battery_right_edge: i32,
+        top: i32,
+        compact_wifi: bool,
+    ) {
+        let battery_left = self.draw_battery_indicator(bitmap, battery_right_edge, top);
+        if compact_wifi {
+            self.draw_wifi_icon_indicator(bitmap, battery_left - 12, top);
+        } else {
+            self.draw_wifi_indicator(bitmap, battery_left - 28, top);
+        }
+    }
+
     pub(crate) fn draw_light_slider(
         &self,
         bitmap: &mut Bitmap,

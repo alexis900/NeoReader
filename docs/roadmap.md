@@ -36,7 +36,7 @@
 - [x] CLI de snapshots y pruebas; 2 tests de flujo de la aplicación.
 - [x] Binario estático ARMv7 `neoreader` compilado para Kindle PaperWhite 5.
 
-## Próximos pasos (post-0.10.0)
+## Próximos pasos (post-0.11.0)
 
 - [ ] Verificación en Kindle despierto: ejecutar `neoreader --once` y capturar
   evidencia del framebuffer/evdev reales.
@@ -99,6 +99,9 @@
 - [x] Release **0.10.0**: botón **Olvidar** en redes Wi-Fi guardadas
   (`deleteProfile <netid>`) y estado de Wi-Fi/SSID/**Modo avión** en la
   cabecera de Home junto a la batería.
+- [x] Release **0.11.0**: indicador Wi-Fi/**Modo avión** en todas las pantallas
+  con batería y opción explícita **Modo avión** en Ajustes → Red y Ajustes
+  rápidos.
 
 Ver `docs/engine.md`, `docs/app.md`,
 `docs/decisions/0002-motor-rust-desde-cero.md` y

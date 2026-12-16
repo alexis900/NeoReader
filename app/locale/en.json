@@ -98,6 +98,7 @@
   "search.shift": "Shift",
   "search.space": "Space",
   "search.symbols": "?123",
+  "settings.airplane_mode": "Airplane mode: {}",
   "settings.appearance": "APPEARANCE",
   "settings.autostart": "NeoReader autostart: {}",
   "settings.back_network": "Network",

@@ -18,7 +18,7 @@ impl App {
             Action::CloseQuickSettings,
             targets,
         );
-        self.draw_battery_indicator(&mut bmp, PAGE_W - MARGIN, 44);
+        self.draw_status_indicators(&mut bmp, PAGE_W - MARGIN, 44, false);
         self.draw_text(&mut bmp, self.t("quick.title"), MARGIN, 136, 46.0, true, 0);
         bmp.fill_rect(MARGIN, 164, content_w as u32, 2, 0);
 
@@ -127,10 +127,12 @@ impl App {
         self.draw_icon_only_button(&mut bmp, font_plus, Icon::Plus, Action::FontUp, targets);
 
         self.draw_section_title(&mut bmp, Icon::Router, self.t("settings.network"), 820);
+        let network_gap = 14;
+        let network_w = (content_w - 2 * network_gap) / 3;
         let wifi_rect = Rect {
             x: MARGIN,
             y: 842,
-            w: 538,
+            w: network_w,
             h: 120,
         };
         let wifi_label = self.tf(
@@ -152,10 +154,35 @@ impl App {
             Action::ToggleWifi,
             targets,
         );
-        let ssh_rect = Rect {
-            x: 626,
+        let airplane_rect = Rect {
+            x: MARGIN + network_w + network_gap,
             y: 842,
-            w: 538,
+            w: network_w,
+            h: 120,
+        };
+        let airplane_label = self.tf(
+            "settings.airplane_mode",
+            &[enabled_label(
+                self.settings.language,
+                !self.wifi_status.enabled,
+            )],
+        );
+        self.draw_icon_button(
+            &mut bmp,
+            airplane_rect,
+            &airplane_label,
+            if self.wifi_status.enabled {
+                Icon::Wifi
+            } else {
+                Icon::WifiOff
+            },
+            Action::ToggleAirplaneMode,
+            targets,
+        );
+        let ssh_rect = Rect {
+            x: MARGIN + 2 * (network_w + network_gap),
+            y: 842,
+            w: content_w - 2 * (network_w + network_gap),
             h: 120,
         };
         let ssh_label = self.tf(
