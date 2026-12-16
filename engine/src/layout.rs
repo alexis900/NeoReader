@@ -93,6 +93,17 @@ impl Default for LayoutConfig {
 pub struct PlacedGlyph {
     pub ch: char,
     pub x: f32,
+    /// Character index of this glyph in the source `Book::blocks[i].text`.
+    pub source_index: usize,
+}
+
+/// A character range inside a source block, used for search highlights and
+/// persistent underline marks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HighlightRange {
+    pub block_index: usize,
+    pub char_start: usize,
+    pub char_end: usize,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -102,6 +113,8 @@ pub struct Line {
     pub font_size: f32,
     pub bold: bool,
     pub glyphs: Vec<PlacedGlyph>,
+    /// Index of the source block in `Book::blocks`.
+    pub block_index: usize,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -119,6 +132,81 @@ pub struct PagedBook {
 impl PagedBook {
     pub fn page_count(&self) -> usize {
         self.pages.len()
+    }
+
+    /// First block shown on a 1-based page, if any.
+    pub fn first_block_on_page(&self, page_number: usize) -> Option<usize> {
+        self.pages
+            .get(page_number.saturating_sub(1))?
+            .lines
+            .first()
+            .map(|line| line.block_index)
+    }
+
+    /// First glyph position (block index, source char index) on a 1-based page.
+    pub fn first_position_on_page(&self, page_number: usize) -> Option<(usize, usize)> {
+        self.pages
+            .get(page_number.saturating_sub(1))?
+            .lines
+            .iter()
+            .find_map(|line| {
+                line.glyphs
+                    .first()
+                    .map(|glyph| (line.block_index, glyph.source_index))
+            })
+    }
+
+    /// Page containing the first glyph at or after a source position, falling
+    /// back to the block's first page when the exact position is not a glyph.
+    pub fn page_for_position(&self, block_index: usize, source_index: usize) -> usize {
+        for page in &self.pages {
+            for line in &page.lines {
+                if line.block_index == block_index
+                    && line
+                        .glyphs
+                        .iter()
+                        .any(|glyph| glyph.source_index == source_index)
+                {
+                    return page.number;
+                }
+            }
+        }
+        for page in &self.pages {
+            for line in &page.lines {
+                if line.block_index == block_index
+                    && line
+                        .glyphs
+                        .iter()
+                        .any(|glyph| glyph.source_index >= source_index)
+                {
+                    return page.number;
+                }
+            }
+        }
+        self.page_for_block(block_index)
+    }
+
+    /// Page containing the start of a block, falling back to the following block.
+    pub fn page_for_block(&self, block_index: usize) -> usize {
+        for page in &self.pages {
+            if page
+                .lines
+                .iter()
+                .any(|line| line.block_index == block_index)
+            {
+                return page.number;
+            }
+        }
+        for page in &self.pages {
+            if page
+                .lines
+                .iter()
+                .any(|line| line.block_index >= block_index)
+            {
+                return page.number;
+            }
+        }
+        1
     }
 }
 
@@ -190,10 +278,10 @@ fn space_width(font: &Font, size: f32) -> f32 {
     }
 }
 
-fn measure_word(font: &Font, word: &str, size: f32) -> f32 {
+fn measure_word(font: &Font, word: &[(usize, char)], size: f32) -> f32 {
     let mut width = 0.0;
     let mut previous: Option<char> = None;
-    for ch in word.chars() {
+    for &(_, ch) in word {
         if let Some(prev) = previous {
             if let Some(kern) = font.horizontal_kern(prev, ch, size) {
                 width += kern;
@@ -209,17 +297,21 @@ fn append_word_glyphs(
     glyphs: &mut Vec<PlacedGlyph>,
     x: &mut f32,
     font: &Font,
-    word: &str,
+    word: &[(usize, char)],
     size: f32,
 ) {
     let mut previous: Option<char> = None;
-    for ch in word.chars() {
+    for &(source_index, ch) in word {
         if let Some(prev) = previous {
             if let Some(kern) = font.horizontal_kern(prev, ch, size) {
                 *x += kern;
             }
         }
-        glyphs.push(PlacedGlyph { ch, x: *x });
+        glyphs.push(PlacedGlyph {
+            ch,
+            x: *x,
+            source_index,
+        });
         *x += char_advance(font, ch, size);
         previous = Some(ch);
     }
@@ -260,7 +352,7 @@ impl<'a> Layouter<'a> {
         self.y = 0.0;
     }
 
-    fn flush_line(&mut self, glyphs: Vec<PlacedGlyph>, size: f32, bold: bool) {
+    fn flush_line(&mut self, glyphs: Vec<PlacedGlyph>, size: f32, bold: bool, block_index: usize) {
         if glyphs.is_empty() {
             return;
         }
@@ -278,11 +370,12 @@ impl<'a> Layouter<'a> {
             font_size: size,
             bold,
             glyphs,
+            block_index,
         });
         self.y += line_height;
     }
 
-    fn layout_block(&mut self, text: &str, kind: BlockKind) {
+    fn layout_block(&mut self, text: &str, kind: BlockKind, block_index: usize) {
         let style = style_for(kind, self.config);
         let font = if style.bold { self.bold } else { self.regular };
         let space = space_width(font, style.size);
@@ -294,32 +387,56 @@ impl<'a> Layouter<'a> {
         let mut line_glyphs: Vec<PlacedGlyph> = Vec::new();
         let mut line_x = 0.0f32;
 
+        let mut segment_base = 0usize;
         for segment in text.split('\n') {
-            let words: Vec<&str> = segment.split_whitespace().collect();
-            for word in words {
+            let mut words: Vec<Vec<(usize, char)>> = Vec::new();
+            let mut current: Vec<(usize, char)> = Vec::new();
+            for (offset, ch) in segment.chars().enumerate() {
+                if ch.is_whitespace() {
+                    if !current.is_empty() {
+                        words.push(std::mem::take(&mut current));
+                    }
+                } else {
+                    current.push((segment_base + offset, ch));
+                }
+            }
+            if !current.is_empty() {
+                words.push(current);
+            }
+            for word in &words {
                 let word_width = measure_word(font, word, style.size);
                 if !line_glyphs.is_empty() {
                     if line_x + space + word_width <= self.content_width + 0.01 {
                         line_x += space;
                     } else {
-                        self.flush_line(std::mem::take(&mut line_glyphs), style.size, style.bold);
+                        self.flush_line(
+                            std::mem::take(&mut line_glyphs),
+                            style.size,
+                            style.bold,
+                            block_index,
+                        );
                         line_x = 0.0;
                     }
                 }
 
                 if word_width > self.content_width + 0.01 && line_glyphs.is_empty() {
                     // Break a word longer than the available line by characters.
-                    for ch in word.chars() {
+                    for &(source_index, ch) in word {
                         let advance = char_advance(font, ch, style.size);
                         if !line_glyphs.is_empty() && line_x + advance > self.content_width + 0.01 {
                             self.flush_line(
                                 std::mem::take(&mut line_glyphs),
                                 style.size,
                                 style.bold,
+                                block_index,
                             );
                             line_x = 0.0;
                         }
-                        line_glyphs.push(PlacedGlyph { ch, x: line_x });
+                        line_glyphs.push(PlacedGlyph {
+                            ch,
+                            x: line_x,
+                            source_index,
+                        });
                         line_x += advance;
                     }
                 } else {
@@ -327,13 +444,19 @@ impl<'a> Layouter<'a> {
                 }
             }
             if !line_glyphs.is_empty() {
-                self.flush_line(std::mem::take(&mut line_glyphs), style.size, style.bold);
+                self.flush_line(
+                    std::mem::take(&mut line_glyphs),
+                    style.size,
+                    style.bold,
+                    block_index,
+                );
                 line_x = 0.0;
             }
+            segment_base += segment.chars().count() + 1;
         }
 
         if !line_glyphs.is_empty() {
-            self.flush_line(line_glyphs, style.size, style.bold);
+            self.flush_line(line_glyphs, style.size, style.bold, block_index);
         }
         self.y += style.gap_after;
     }
@@ -366,11 +489,11 @@ pub fn paginate(
 ) -> Result<PagedBook> {
     config.validate()?;
     let mut layouter = Layouter::new(config, regular, bold);
-    for block in &book.blocks {
+    for (block_index, block) in book.blocks.iter().enumerate() {
         if block.text.is_empty() {
             continue;
         }
-        layouter.layout_block(&block.text, block.kind);
+        layouter.layout_block(&block.text, block.kind, block_index);
     }
     Ok(layouter.finish())
 }
@@ -462,6 +585,25 @@ mod tests {
                 assert!(right <= cfg.content_width() + 0.02);
             }
         }
+    }
+
+    #[test]
+    fn tracks_source_character_indices_and_positions() {
+        let (regular, bold) = test_fonts();
+        let cfg = LayoutConfig::default();
+        let book = sample_book("uno dos tres");
+        let paged = paginate(&book, &cfg, &regular, &bold).unwrap();
+        let glyphs: Vec<&PlacedGlyph> = paged.pages[0]
+            .lines
+            .iter()
+            .flat_map(|line| line.glyphs.iter())
+            .collect();
+        let text: String = glyphs.iter().map(|glyph| glyph.ch).collect();
+        assert_eq!(text, "unodostres");
+        let indices: Vec<usize> = glyphs.iter().map(|glyph| glyph.source_index).collect();
+        assert_eq!(indices, vec![0, 1, 2, 4, 5, 6, 8, 9, 10, 11]);
+        assert_eq!(paged.first_position_on_page(1), Some((0, 0)));
+        assert_eq!(paged.page_for_position(0, 4), 1);
     }
 
     #[test]

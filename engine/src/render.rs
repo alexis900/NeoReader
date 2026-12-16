@@ -5,7 +5,7 @@ use fontdue::{Font, FontSettings};
 
 use crate::book::Book;
 use crate::error::{EngineError, Result};
-use crate::layout::{paginate, LayoutConfig, PagedBook};
+use crate::layout::{paginate, HighlightRange, LayoutConfig, Line, PagedBook};
 
 const REGULAR_FONT: &[u8] = include_bytes!("../assets/DroidSans.ttf");
 const BOLD_FONT: &[u8] = include_bytes!("../assets/DroidSans-Bold.ttf");
@@ -127,6 +127,51 @@ fn blend_glyph(
     }
 }
 
+fn glyph_spans<F>(line: &Line, font: &Font, matches: F) -> Vec<(f32, f32)>
+where
+    F: Fn(usize) -> bool,
+{
+    let mut spans = Vec::new();
+    let mut current: Option<(f32, f32)> = None;
+    for glyph in &line.glyphs {
+        if matches(glyph.source_index) {
+            let left = glyph.x;
+            let right = glyph.x + font.metrics(glyph.ch, line.font_size).advance_width;
+            match &mut current {
+                Some((_, end)) => *end = right,
+                None => current = Some((left, right)),
+            }
+        } else if let Some(span) = current.take() {
+            spans.push(span);
+        }
+    }
+    if let Some(span) = current {
+        spans.push(span);
+    }
+    spans
+}
+
+fn shade_rect(bitmap: &mut Bitmap, x: i32, y: i32, width: u32, height: u32, gray: u8) {
+    if gray == 255 {
+        return;
+    }
+    let x0 = x.max(0);
+    let y0 = y.max(0);
+    let x1 = (x + width as i32).min(bitmap.width as i32);
+    let y1 = (y + height as i32).min(bitmap.height as i32);
+    if x0 >= x1 || y0 >= y1 {
+        return;
+    }
+    for py in y0..y1 {
+        let row = py as usize * bitmap.width as usize;
+        for px in x0..x1 {
+            let index = row + px as usize;
+            let old = bitmap.pixels[index] as u16;
+            bitmap.pixels[index] = ((old * gray as u16) / 255) as u8;
+        }
+    }
+}
+
 impl Engine {
     pub fn new() -> Result<Self> {
         let regular = Font::from_bytes(REGULAR_FONT, FontSettings::default())
@@ -187,9 +232,7 @@ impl Engine {
         }
         let page = &document.pages[page_number - 1];
         let config = &document.config;
-        let width = config.page_width;
-        let height = config.page_height;
-        let mut bitmap = Bitmap::new(width, height, 255);
+        let mut bitmap = Bitmap::new(config.page_width, config.page_height, 255);
         for line in &page.lines {
             let font = if line.bold { &self.bold } else { &self.regular };
             for placed in &line.glyphs {
@@ -205,6 +248,93 @@ impl Engine {
             }
         }
         Ok(bitmap)
+    }
+
+    /// Render a page with an optional gray search-match highlight and
+    /// persistent underline ranges.
+    pub fn render_page_marked(
+        &self,
+        document: &PagedBook,
+        page_number: usize,
+        search_highlight: Option<&HighlightRange>,
+        highlights: &[HighlightRange],
+    ) -> Result<Bitmap> {
+        let mut bitmap = self.render_page(document, page_number)?;
+        self.apply_page_marks(
+            &mut bitmap,
+            document,
+            page_number,
+            search_highlight,
+            highlights,
+        )?;
+        Ok(bitmap)
+    }
+
+    /// Incrementally apply search/underline marks over an already rendered
+    /// page bitmap. This lets the app reuse cached base pages without
+    /// rasterizing glyphs again.
+    pub fn apply_page_marks(
+        &self,
+        bitmap: &mut Bitmap,
+        document: &PagedBook,
+        page_number: usize,
+        search_highlight: Option<&HighlightRange>,
+        highlights: &[HighlightRange],
+    ) -> Result<()> {
+        let pages = document.pages.len();
+        if page_number == 0 || page_number > pages {
+            return Err(EngineError::PageOutOfRange {
+                page: page_number,
+                pages,
+            });
+        }
+        let page = &document.pages[page_number - 1];
+        let config = &document.config;
+        for line in &page.lines {
+            let font = if line.bold { &self.bold } else { &self.regular };
+            if let Some(search) = search_highlight {
+                if search.block_index == line.block_index {
+                    for (left, right) in glyph_spans(line, font, |index| {
+                        index >= search.char_start && index < search.char_end
+                    }) {
+                        let rect_left = (config.margin_left + left - 2.0).floor() as i32;
+                        let rect_right = (config.margin_left + right + 3.0).ceil() as i32;
+                        let rect_top = (config.margin_top + line.baseline - line.font_size * 0.84)
+                            .floor() as i32;
+                        let rect_height = (line.font_size * 1.08).ceil() as u32;
+                        shade_rect(
+                            bitmap,
+                            rect_left,
+                            rect_top,
+                            (rect_right - rect_left).max(1) as u32,
+                            rect_height,
+                            208,
+                        );
+                    }
+                }
+            }
+            for highlight in highlights {
+                if highlight.block_index != line.block_index {
+                    continue;
+                }
+                for (left, right) in glyph_spans(line, font, |index| {
+                    index >= highlight.char_start && index < highlight.char_end
+                }) {
+                    let rect_left = (config.margin_left + left - 2.0).floor() as i32;
+                    let rect_right = (config.margin_left + right + 2.0).ceil() as i32;
+                    let rect_top =
+                        (config.margin_top + line.baseline + line.font_size * 0.16).round() as i32;
+                    bitmap.fill_rect(
+                        rect_left,
+                        rect_top,
+                        (rect_right - rect_left).max(1) as u32,
+                        3,
+                        0,
+                    );
+                }
+            }
+        }
+        Ok(())
     }
 
     /// Convenience helper: paginate and render a 1-based page in one call.
@@ -250,6 +380,38 @@ mod tests {
         let header = b"P5\n1236 1648\n255\n";
         assert!(pgm.starts_with(header));
         assert_eq!(pgm.len(), header.len() + 1236 * 1648);
+    }
+
+    #[test]
+    fn highlights_search_and_underlines_change_pixels() {
+        let engine = Engine::new().unwrap();
+        let cfg = LayoutConfig::default();
+        let book = open_book_bytes("sample.txt", b"NeoReader busca rust y subraya texto.").unwrap();
+        let doc = engine.paginate(&book, &cfg).unwrap();
+        let plain = engine.render_page(&doc, 1).unwrap();
+        let search = HighlightRange {
+            block_index: 0,
+            char_start: 15,
+            char_end: 19,
+        };
+        let marked = engine
+            .render_page_marked(&doc, 1, Some(&search), &[])
+            .unwrap();
+        assert_ne!(plain.pixels, marked.pixels);
+        let underline = HighlightRange {
+            block_index: 0,
+            char_start: 0,
+            char_end: 140,
+        };
+        let underlined = engine
+            .render_page_marked(&doc, 1, Some(&search), &[underline])
+            .unwrap();
+        assert_ne!(marked.pixels, underlined.pixels);
+        let mut incremental = engine.render_page(&doc, 1).unwrap();
+        engine
+            .apply_page_marks(&mut incremental, &doc, 1, Some(&search), &[underline])
+            .unwrap();
+        assert_eq!(incremental.pixels, underlined.pixels);
     }
 
     #[test]
