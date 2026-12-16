@@ -6,6 +6,24 @@ Todas las versiones notables se documentan aquí. El formato sigue
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-16
+
+### Changed
+
+- **Icono de avión y estado de red sin texto:** se añade `Icon::Airplane` al
+  set monocromo y se usa en el indicador de cabecera, el icono del lector y los
+  botones **Modo avión** de Ajustes → Red y Ajustes rápidos. Los indicadores
+  junto a la batería quedan solo con icono (Wi-Fi conectado, Wi-Fi tachado sin
+  conexión o avión en Modo avión), sin etiquetas de texto; los controles Wi-Fi
+  conservan `WifiOff`.
+
+### Verified
+
+- Kindle real (`10.0.1.35:2222`): `neoreader 0.11.1` desplegado (SHA-256
+  `24216479…`, app PID `16037`, Dropbear `16061`, `AMP_HOME` conectada).
+  Snapshots `verify-0111/` muestran icono de avión en Ajustes y cabecera sin
+  texto; 47 tests OK.
+
 ## [0.11.0] - 2026-12-16
 
 ### Added

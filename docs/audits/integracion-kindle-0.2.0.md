@@ -341,6 +341,25 @@ oscuro persistido, sin pasar por KOReader.
   `Modo avión` en cabecera, `Wi-Fi: desactivado` y `Modo avión: activado`.
 - `cargo test --workspace`: **47 tests OK** (19 app + 22 motor + 6 integración).
 
+## Release 0.11.1 (icono de avión y estado sin texto)
+
+- `Icon::Airplane` añadido al set monocromo (polygon 16×16); sustituye al
+  Wi-Fi tachado en el indicador de red, el icono compacto del lector y los
+  botones **Modo avión**. Los indicadores junto a la batería quedan solo con
+  icono (Wi-Fi, Wi-Fi tachado o avión), sin texto; las etiquetas de los botones
+  de control se conservan.
+- **Desplegado en Kindle (`10.0.1.35:2222`, IP DHCP nueva):** SHA-256
+  `24216479b1ec92c8e4e271dc7ab8da182dc99b736672bbf72227b13138247d71`,
+  `neoreader --version` devuelve `neoreader 0.11.1`; app PID `16037`,
+  Dropbear PID `16061`, `AMP_HOME` con `wpa_state=COMPLETED`, IP
+  `10.0.1.35`.
+- Snapshots ARM en `/mnt/us/neoreader/verify-0111/`: `home.pgm` muestra solo
+  icono Wi-Fi + batería sin texto; `settings.pgm` muestra el icono de avión
+  como opción **Modo avión** en Ajustes → Red; `quick-airplane.pgm` (toque
+  simulado en snapshot) muestra avión en cabecera y botón **Modo avión:
+  activado**. Host sin Wi-Fi verificado con icono de avión junto a batería.
+- `cargo test --workspace`: **47 tests OK**.
+
 ## Pruebas
 
 ```text

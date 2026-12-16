@@ -1,4 +1,4 @@
-# Motor de lectura Rust 0.11.0
+# Motor de lectura Rust 0.11.1
 
 `neoreader-engine` es el motor propio de NeoReader: lectura, maquetación,
 paginación y render de páginas en Rust, sin KOReader, crengine, MuPDF ni
@@ -10,9 +10,9 @@ eventos de arrastre, 0.7.1 corrigió la conservación del estado táctil en
 `EvdevInput`, 0.8.0 añade selección libre y notas en la app sobre los rangos
 `HighlightRange` ya existentes del motor, 0.9.0 el selector de redes Wi-Fi en
 la app, 0.9.1 la división interna de `book/` y `layout/` en módulos pequeños y
-0.10.0 el botón para olvidar redes guardadas y 0.11.0 el estado Wi-Fi/modo
-avión en todas las pantallas más la opción Modo avión de la app, sin cambios
-de API del motor.
+0.10.0 el botón para olvidar redes guardadas, 0.11.0 el estado Wi-Fi/modo
+avión en todas las pantallas y 0.11.1 el indicador solo con icono (Wi-Fi,
+Wi-Fi tachado o avión) sin texto, sin cambios de API del motor.
 
 ## Novedades 0.5.0 respecto a 0.4.0
 
@@ -202,8 +202,8 @@ CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_LINKER="$RLD" \
 
 Salidas estáticas:
 
-- `neoreader` (`neoreader-app 0.11.0`) — app autónoma.
-- `neoreader-engine` (`neoreader-engine 0.11.0`) — CLI del motor.
+- `neoreader` (`neoreader-app 0.11.1`) — app autónoma.
+- `neoreader-engine` (`neoreader-engine 0.11.1`) — CLI del motor.
 
 ## Próximos hitos del motor
 
