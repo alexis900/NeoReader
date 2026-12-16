@@ -361,6 +361,7 @@ pub(crate) enum Action {
     OpenWifiNetworks,
     ScanWifi,
     SelectWifiNetwork(usize),
+    ForgetWifiNetwork(usize),
     WifiPagePrev,
     WifiPageNext,
     BackToWifi,
@@ -447,6 +448,12 @@ pub struct WifiConnectRequest {
     pub open: bool,
     pub known: bool,
     pub key_mgmt: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WifiForgetRequest {
+    pub netid: u32,
+    pub ssid: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

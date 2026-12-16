@@ -6,6 +6,30 @@ Todas las versiones notables se documentan aquí. El formato sigue
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-16
+
+### Added
+
+- **Olvidar redes Wi-Fi guardadas:** en Ajustes → Red → Wi-Fi → Redes Wi-Fi,
+  cada red recordada muestra un botón **Olvidar** que ejecuta
+  `deleteProfile <netid>` en `wifid`, refresca el escaneo y muestra
+  confirmación o error. `WifiNetwork` expone el `netid` del escaneo y
+  `platform::wifi::forget_network(netid)` centraliza el borrado.
+- **Estado de red en Home:** la cabecera muestra junto a la batería el estado
+  Wi-Fi (`Wi-Fi · SSID`, `Wi-Fi sin conexión` o `Modo avión` con icono Wi-Fi
+  tachado cuando el Wi-Fi está desactivado); se refresca al despertar y tras
+  toques en la interfaz.
+- Acción `ForgetWifiNetwork`, petición `WifiForgetRequest` y pruebas de flujo
+  del botón Olvidar y de los tres estados del indicador de Home.
+
+### Verified
+
+- Kindle real (`10.0.1.32:2222`): `neoreader 0.10.0` desplegado (SHA-256
+  `7a66ccfa…`, app PID `12873`, Dropbear `12897`, `AMP_HOME` conectada). Los
+  snapshots `verify-0100/home.pgm` y `networks.pgm` muestran `Wi-Fi ·
+  AMP_HOME`, `Modo avión` en host sin Wi-Fi y el botón **Olvidar**; 47 tests
+  OK.
+
 ## [0.9.1] - 2026-12-16
 
 ### Changed

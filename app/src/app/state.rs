@@ -45,6 +45,7 @@ pub struct App {
     pub(crate) wifi_password: String,
     pub(crate) wifi_message: Option<String>,
     pub(crate) wifi_connect_request: Option<WifiConnectRequest>,
+    pub(crate) wifi_forget_request: Option<WifiForgetRequest>,
     pub(crate) light_status: LightStatus,
     pub(crate) light_change: Option<u8>,
     pub(crate) diag: DiagStatus,

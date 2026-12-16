@@ -92,6 +92,27 @@ fn home_scan_open_turn_page_and_persist() {
 }
 
 #[test]
+fn home_shows_wifi_and_airplane_status() {
+    let root = temp_dir("home-status");
+    let library = root.join("library");
+    let data = root.join("data");
+    fs::create_dir_all(&library).unwrap();
+    let mut app = App::new(AppConfig::new(&library, &data)).unwrap();
+    app.wifi_status.enabled = false;
+    app.wifi_status.connected = false;
+    let airplane = app.render();
+    app.wifi_status.enabled = true;
+    app.wifi_status.connected = true;
+    app.wifi_status.ssid = Some("AMP_HOME".into());
+    let connected = app.render();
+    app.wifi_status.connected = false;
+    let offline = app.render();
+    assert_ne!(airplane.pixels, connected.pixels);
+    assert_ne!(connected.pixels, offline.pixels);
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
 fn home_carousel_pages_covers_and_opens_books() {
     let root = temp_dir("carousel");
     let library = root.join("library");

@@ -121,6 +121,7 @@ pub struct WifiNetwork {
     pub max_signal: u8,
     pub secured: bool,
     pub known: bool,
+    pub netid: Option<u32>,
     pub key_mgmt: String,
 }
 
@@ -254,11 +255,16 @@ fn parse_networks(output: &str) -> Vec<WifiNetwork> {
             max_signal,
             secured: block.get("secured").is_some_and(|value| value == "yes"),
             known: block.get("known").is_some_and(|value| value == "yes"),
+            netid: block
+                .get("netid")
+                .and_then(|value| value.parse::<u32>().ok()),
             key_mgmt: block.get("key_mgmt").cloned().unwrap_or_default(),
         };
         if let Some(existing) = networks.iter_mut().find(|item| item.ssid == network.ssid) {
             if network.signal > existing.signal {
+                let netid = network.netid.or(existing.netid);
                 *existing = network;
+                existing.netid = netid;
             }
         } else {
             networks.push(network);
@@ -376,6 +382,22 @@ pub fn connect(
     Err(format!("could not connect to {ssid}"))
 }
 
+/// Remove a saved Wi-Fi profile from `wifid` using its numeric `netid`.
+pub fn forget_network(netid: u32) -> Result<(), String> {
+    if !Path::new("/usr/bin/lipc-set-prop").exists() {
+        return Err("lipc-set-prop not available".into());
+    }
+    let netid = netid.to_string();
+    let status = Command::new("/usr/bin/lipc-set-prop")
+        .args(["com.lab126.wifid", "deleteProfile", &netid])
+        .status()
+        .map_err(|err| format!("delete Wi-Fi profile {netid}: {err}"))?;
+    if !status.success() {
+        return Err(format!("deleteProfile {netid} exited with {status}"));
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -424,7 +446,9 @@ Hash Index: 2
         assert_eq!(networks[0].signal, 5);
         assert!(networks[0].secured);
         assert!(networks[0].known);
+        assert_eq!(networks[0].netid, Some(4));
         assert_eq!(networks[1].ssid, "Abierta");
+        assert_eq!(networks[1].netid, None);
         assert!(!networks[1].secured);
         assert!(!networks[1].known);
     }

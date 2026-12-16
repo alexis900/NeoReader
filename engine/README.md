@@ -1,4 +1,4 @@
-# NeoReader Engine 0.9.1
+# NeoReader Engine 0.10.0
 
 Motor de lectura propio en Rust. La documentación completa está en
 [`../docs/engine.md`](../docs/engine.md).

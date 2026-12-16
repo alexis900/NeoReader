@@ -1,8 +1,8 @@
-# NeoReader autónomo 0.9.1
+# NeoReader autónomo 0.10.0
 
-`neoreader-app` v0.9.1 es la aplicación autónoma de NeoReader para
+`neoreader-app` v0.10.0 es la aplicación autónoma de NeoReader para
 Kindle: no carga Lua, no usa módulos de KOReader, no lee sus ajustes ni
-escribe en sus directorios. Usa el motor Rust `neoreader-engine 0.9.1` y pinta
+escribe en sus directorios. Usa el motor Rust `neoreader-engine 0.10.0` y pinta
 su propia interfaz directamente en el framebuffer.
 
 ## Estructura
@@ -47,7 +47,10 @@ app/
 - **Home:** título, estado de lectura reciente, accesos a Biblioteca y Ajustes
   y **carrusel de libros** con portadas generadas (3 por página, flechas
   anterior/siguiente, contador `página / total`, fila centrada cuando hay
-  menos de 3 libros y apertura directa al tocar una portada).
+  menos de 3 libros y apertura directa al tocar una portada). En la cabecera
+  muestra, junto a la batería, el estado de red: **Wi-Fi · SSID** si hay
+  conexión, **Wi-Fi sin conexión** si está activo pero sin enlace y **Modo
+  avión** (icono Wi-Fi tachado) cuando el Wi-Fi del Kindle está desactivado.
 - **Biblioteca:** escaneo propio de `.txt`, `.html`, `.htm`, `.xhtml` y
   `.epub` con metadatos reales (título/autor/formato) y **portada real del
   EPUB** (EPUB3 `cover-image`, EPUB2 `<meta name="cover">` o respaldo `cover`)
@@ -116,9 +119,11 @@ app/
       abierta o guardada conecta directamente; una protegida no guardada abre
       **Contraseña Wi-Fi** con teclado móvil ES/EN, enmascarado, Limpiar y
       validación de 8 caracteres mínimos. La conexión crea perfil con
-      `createProfile` (PSK vía `wpa_passphrase`) y usa `cmConnect`; los errores
-      y el estado se muestran en pantalla. La contraseña no se guarda en
-      `settings.tsv`.
+      `createProfile` (PSK vía `wpa_passphrase`, `smethod` según `key_mgmt`:
+      `open`/`wpa`/`wpa2`/`sae`) y usa `cmConnect`; los errores y el estado se
+      muestran en pantalla. Las redes recordadas del escaneo muestran un botón
+      **Olvidar** que borra el perfil con `deleteProfile <netid>` y refresca
+      la lista. La contraseña no se guarda en `settings.tsv`.
   - **Sistema:** diagnóstico en vivo (batería, uptime, memoria), **Información**
     como subapartado (Dispositivo, Pantalla, Motor, Tema y créditos) y selector
     de **Idioma: Español / English**.
@@ -271,7 +276,7 @@ interactivo abierto.
 
 ## Verificación
 
-- `cargo test --workspace`: 46 tests (28 del motor + 18 de la aplicación).
+- `cargo test --workspace`: 47 tests (28 del motor + 19 de la aplicación).
 - `cargo clippy --workspace --all-targets -- -D warnings`: correcto.
 - `cargo fmt --all --check`: correcto.
 - Snapshots de host y Kindle verificados en 1236 × 1648: Home (con carrusel de

@@ -55,6 +55,23 @@ impl App {
                     true
                 }
             }
+            Action::ForgetWifiNetwork(index) => {
+                let Some(network) = self.wifi_networks.get(index).cloned() else {
+                    return false;
+                };
+                if !network.known {
+                    return false;
+                }
+                let Some(netid) = network.netid else {
+                    return false;
+                };
+                self.wifi_message = None;
+                self.wifi_forget_request = Some(WifiForgetRequest {
+                    netid,
+                    ssid: network.ssid,
+                });
+                true
+            }
             Action::WifiPagePrev => {
                 if self.wifi_scan_page == 0 {
                     return false;

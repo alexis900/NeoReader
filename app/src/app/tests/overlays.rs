@@ -218,6 +218,7 @@ fn wifi_networks_selection_password_and_results() {
             max_signal: 5,
             secured: true,
             known: true,
+            netid: Some(4),
             key_mgmt: "WPA2 PSK".into(),
         },
         WifiNetwork {
@@ -226,6 +227,7 @@ fn wifi_networks_selection_password_and_results() {
             max_signal: 5,
             secured: true,
             known: false,
+            netid: None,
             key_mgmt: "WPA2 PSK".into(),
         },
         WifiNetwork {
@@ -234,6 +236,7 @@ fn wifi_networks_selection_password_and_results() {
             max_signal: 5,
             secured: false,
             known: false,
+            netid: None,
             key_mgmt: String::new(),
         },
     ];
@@ -289,6 +292,31 @@ fn wifi_networks_selection_password_and_results() {
     assert!(!request.known);
     app.handle_wifi_connect_result("Bar", Ok(()));
     assert_eq!(app.subpage(), Some(SettingsSubpage::Wifi));
+
+    // Known network: tap its Olvidar button without selecting/connecting it.
+    app.subpage = Some(SettingsSubpage::WifiNetworks);
+    app.wifi_status.enabled = true;
+    app.wifi_networks = vec![WifiNetwork {
+        ssid: "MiRed".into(),
+        signal: 5,
+        max_signal: 5,
+        secured: true,
+        known: true,
+        netid: Some(4),
+        key_mgmt: "WPA2 PSK".into(),
+    }];
+    let _ = app.render();
+    assert!(app.tap(1034, 620));
+    let forget = app.take_wifi_forget_request().unwrap();
+    assert_eq!(forget.netid, 4);
+    assert_eq!(forget.ssid, "MiRed");
+    app.handle_wifi_forget_result("MiRed", Err("fail".into()));
+    assert!(app.wifi_message().is_some());
+    assert!(app.tap(1034, 620));
+    let forget = app.take_wifi_forget_request().unwrap();
+    assert_eq!(forget.netid, 4);
+    app.handle_wifi_forget_result("MiRed", Ok(()));
+    assert!(app.wifi_message().unwrap().contains("MiRed"));
 
     // Wi-Fi disabled shows the off hint and enable button.
     app.subpage = Some(SettingsSubpage::WifiNetworks);
