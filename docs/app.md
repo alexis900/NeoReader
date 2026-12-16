@@ -1,8 +1,8 @@
-# NeoReader autónomo 0.7.0
+# NeoReader autónomo 0.7.1
 
-`neoreader-app` v0.7.0 es la aplicación autónoma de NeoReader para
+`neoreader-app` v0.7.1 es la aplicación autónoma de NeoReader para
 Kindle: no carga Lua, no usa módulos de KOReader, no lee sus ajustes ni
-escribe en sus directorios. Usa el motor Rust `neoreader-engine 0.7.0` y pinta
+escribe en sus directorios. Usa el motor Rust `neoreader-engine 0.7.1` y pinta
 su propia interfaz directamente en el framebuffer.
 
 ## Estructura
@@ -74,8 +74,9 @@ app/
     ahora** y Volver. Los cambios se aplican al momento y se persisten en
     `settings.tsv`.
   - **Entrada táctil con arrastre:** `EvdevInput` emite `TouchEvent::Move` y
-    `TouchEvent::Tap`; `App::drag(x, y)` actualiza solo el slider activo y el
-    refresco parcial se usa durante el arrastre en modo Automático.
+    `TouchEvent::Tap` conservando el estado del toque entre llamadas;
+    `App::drag(x, y)` actualiza solo el slider activo y el refresco parcial se
+    usa durante el arrastre en modo Automático.
   - Zonas táctiles configurables y batería visible.
 - **Ajustes:** navegación vertical en rejilla 2×2 con tipografía y controles
   más grandes y las cajas delineadas clásicas; cuatro apartados principales con
@@ -244,7 +245,7 @@ interactivo abierto.
 
 ## Verificación
 
-- `cargo test --workspace`: 41 tests (28 del motor + 13 de la aplicación).
+- `cargo test --workspace`: 42 tests (28 del motor + 14 de la aplicación).
 - `cargo clippy --workspace --all-targets -- -D warnings`: correcto.
 - `cargo fmt --all --check`: correcto.
 - Snapshots de host y Kindle verificados en 1236 × 1648: Home (con carrusel de

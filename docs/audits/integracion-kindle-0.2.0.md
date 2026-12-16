@@ -198,10 +198,24 @@ oscuro persistido, sin pasar por KOReader.
 - Test de flujo cubre slider por toque y arrastre (`App::drag`), refresco
   parcial durante arrastre, además de teclado/red/suspensión; 41 tests OK.
 
+## Release 0.7.1 (verificación posterior)
+
+- Binario desplegado: `/mnt/us/neoreader/neoreader`, SHA-256
+  `39bb92ee80e96ba9c4f020f3201d7ec859db06b8d839ff46a084037acd45297f`.
+- `neoreader --version` en el Kindle (`10.0.1.32:2222`) responde
+  `neoreader 0.7.1`.
+- App activa PID `5229`; Dropbear propio PID `5253`.
+- `verify-071/quick.pgm` generado en el dispositivo; slider de luz y panel
+  rápido operativos.
+- Corrección táctil verificada con test de regresión
+  `preserves_touch_state_between_move_and_release`: pulsación → movimiento →
+  liberación conserva el estado y emite `Tap`; evita que el lector quede sin
+  respuesta tras el cambio a slider. Total 42 tests.
+
 ## Pruebas
 
 ```text
 cargo fmt --all --check                                OK
 cargo clippy --workspace --all-targets -- -D warnings  OK
-cargo test --workspace                                 41 tests OK
+cargo test --workspace                                 42 tests OK
 ```

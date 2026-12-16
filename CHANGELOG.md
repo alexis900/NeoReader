@@ -6,6 +6,15 @@ Todas las versiones notables se documentan aquí. El formato sigue
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-16
+
+### Fixed
+
+- **Entrada táctil bloqueada tras el slider:** `EvdevInput` conserva
+  `x`/`y`/`down`/`pending_move` entre llamadas a `wait_touch_timeout`; un toque
+  normal emite `Move` al pulsar y `Tap` al soltar, por lo que la UI sigue
+  respondiendo a toques y arrastres. Test de regresión press → move → release.
+
 ## [0.7.0] - 2026-12-16
 
 ### Added
