@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "ci/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.95.0"
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Tests
+        run: cargo test --workspace
+      - name: CLI smoke tests
+        run: |
+          rm -rf /tmp/neoreader-ci
+          cargo run --release -q -p neoreader-app -- \
+            --library engine/examples --data-dir /tmp/neoreader-ci \
+            --snapshot /tmp/neoreader-ci-home.pgm
+          test -s /tmp/neoreader-ci-home.pgm
+          cargo run --release -q -p neoreader-app -- \
+            --library engine/examples --data-dir /tmp/neoreader-ci --list
+          cargo run --release -q -p neoreader-engine -- info engine/examples/sample.epub
+          cargo run --release -q -p neoreader-engine -- bench engine/examples/sample.epub
+
+  armv7:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.95.0"
+          targets: armv7-unknown-linux-musleabihf
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: armv7
+      - name: Build static ARMv7 binaries
+        run: |
+          RLD="$(rustc --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin/rust-lld"
+          CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_LINKER="$RLD" \
+            cargo build --release --workspace --target armv7-unknown-linux-musleabihf
+          file target/armv7-unknown-linux-musleabihf/release/neoreader
+          file target/armv7-unknown-linux-musleabihf/release/neoreader-engine
+          sha256sum target/armv7-unknown-linux-musleabihf/release/neoreader
+
+  commits:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check Conventional Commits
+        run: scripts/check-commit-messages.sh "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}"
