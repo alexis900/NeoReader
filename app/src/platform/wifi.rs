@@ -463,7 +463,7 @@ mod tests {
     fn parses_saved_profiles_without_psk() {
         let text = r#"Hash Index: 0
     netid = (2)
-    essid = "AMP_Home"
+    essid = "Casa"
     secured = "yes"
     smethod = "wpa2"
     psk = "deadbeef"
@@ -476,12 +476,12 @@ Hash Index: 1
 "#;
         let profiles = parse_saved_profiles(text);
         assert_eq!(profiles.len(), 2);
-        assert_eq!(profiles[0].ssid, "AMP_Home");
-        assert_eq!(profiles[0].netid, 2);
-        assert!(profiles[0].secured);
-        assert_eq!(profiles[1].ssid, "Café");
-        assert_eq!(profiles[1].netid, 5);
-        assert!(!profiles[1].secured);
+        assert_eq!(profiles[0].ssid, "Café");
+        assert_eq!(profiles[0].netid, 5);
+        assert!(!profiles[0].secured);
+        assert_eq!(profiles[1].ssid, "Casa");
+        assert_eq!(profiles[1].netid, 2);
+        assert!(profiles[1].secured);
     }
 
     #[test]
