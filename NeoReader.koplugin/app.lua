@@ -20,6 +20,16 @@ local function screenshotIfRequested()
     end)
 end
 
+local function selftestIfRequested(plugin)
+    if os.getenv("NEOREADER_SELFTEST") ~= "buttons" then return end
+    local ok, tests = pcall(require, "tests/buttons")
+    if ok and tests and tests.run then
+        tests.run(plugin)
+    else
+        logger.err("NeoReader: cannot load button selftest", tostring(tests))
+    end
+end
+
 local function openScreenIfRequested(plugin)
     local screen = os.getenv("NEOREADER_OPEN_SCREEN")
     if not screen or App._screen_opened then return end
@@ -82,6 +92,7 @@ function App.showHome(plugin)
     logger.info("NeoReader: home shown")
     screenshotIfRequested()
     openScreenIfRequested(plugin)
+    selftestIfRequested(plugin)
 end
 
 function App.openBook(plugin, file)

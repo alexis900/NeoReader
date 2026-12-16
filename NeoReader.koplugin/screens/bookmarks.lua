@@ -32,7 +32,7 @@ function Bookmarks:init()
             _("bookmarks.empty"),
             Tokens.font_body, false, content_w))
     else
-        for _, item in ipairs(data.items) do
+        for index, item in ipairs(data.items) do
             local label = item.count == 1 and _("bookmarks.count_one", item.title)
                 or _("bookmarks.count_many", item.title, item.count)
             table.insert(group, Layout.button(

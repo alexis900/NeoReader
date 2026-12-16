@@ -30,7 +30,7 @@ function Progress:init()
     if #data.items == 0 then
         table.insert(group, Layout.text(_("progress.empty"), Tokens.font_body, false, content_w))
     else
-        for _, item in ipairs(data.items) do
+        for index, item in ipairs(data.items) do
             local label
             if item.progress then
                 label = _("progress.percent", item.title, item.progress)
