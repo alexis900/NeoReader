@@ -295,10 +295,32 @@ oscuro persistido, sin pasar por KOReader.
   porcentaje de batería (41%→40%) y la ausencia puntual de `Livebox6s-00E8`
   en el escaneo; la pantalla de contraseña mantiene estructura y teclado.
 
+## Release 0.10.0 (Olvidar red y estado en Home)
+
+- **Olvidar red:** cada red recordada del escaneo muestra botón **Olvidar**;
+  ejecuta `deleteProfile <netid>` en `wifid`, refresca el escaneo y muestra
+  confirmación/error. `WifiNetwork` conserva `netid` al deduplicar BSSID y la
+  eliminación real por `netid` ya quedó verificada en Kindle en la release
+  0.9.1.
+- **Home:** la cabecera muestra junto a la batería el estado de red:
+  `Wi-Fi · AMP_HOME` conectado, `Wi-Fi sin conexión` o `Modo avión` con icono
+  Wi-Fi tachado cuando el Wi-Fi está desactivado.
+- **Desplegado en Kindle (`10.0.1.32:2222`):** SHA-256
+  `7a66ccfac3739f2b62759b61eb112cfd6ad4a12ae733d0d2d2e9536b989aaa5e`,
+  `neoreader --version` devuelve `neoreader 0.10.0`; app PID `12873`,
+  Dropbear PID `12897`, `AMP_HOME` con `wpa_state=COMPLETED`, IP
+  `10.0.1.32`.
+- Snapshots ARM en `/mnt/us/neoreader/verify-0100/`: `home.pgm` muestra
+  `Wi-Fi · AMP_HOME` y batería 40%; `networks.pgm` muestra **Olvidar** en
+  `AMP_HOME` y chevrons en las redes protegidas; `wifi.pgm` mantiene la
+  pantalla Wi-Fi. Snapshot de host con Wi-Fi ausente verificado visualmente
+  con `Modo avión` y sin solapamientos.
+- `cargo test --workspace`: **47 tests OK** (19 app + 22 motor + 6 integración).
+
 ## Pruebas
 
 ```text
 cargo fmt --all --check                                OK
 cargo clippy --workspace --all-targets -- -D warnings  OK
-cargo test --workspace                                 46 tests OK
+cargo test --workspace                                 47 tests OK
 ```

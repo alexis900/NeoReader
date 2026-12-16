@@ -1,4 +1,4 @@
-# Motor de lectura Rust 0.9.1
+# Motor de lectura Rust 0.10.0
 
 `neoreader-engine` es el motor propio de NeoReader: lectura, maquetación,
 paginación y render de páginas en Rust, sin KOReader, crengine, MuPDF ni
@@ -9,8 +9,9 @@ de ajustes rápidos en la app, 0.7.0 el slider táctil de luz frontal con
 eventos de arrastre, 0.7.1 corrigió la conservación del estado táctil en
 `EvdevInput`, 0.8.0 añade selección libre y notas en la app sobre los rangos
 `HighlightRange` ya existentes del motor, 0.9.0 el selector de redes Wi-Fi en
-la app y 0.9.1 la división interna de `book/` y `layout/` en módulos pequeños
-sin cambios de API del motor.
+la app, 0.9.1 la división interna de `book/` y `layout/` en módulos pequeños y
+0.10.0 el botón para olvidar redes guardadas y el estado Wi-Fi/modo avión en
+Home de la app, sin cambios de API del motor.
 
 ## Novedades 0.5.0 respecto a 0.4.0
 
@@ -175,13 +176,13 @@ cargo test --workspace
 ```
 
 - Motor: 22 tests unitarios + 6 de integración = 28.
-- Aplicación: 18 tests de flujo y entrada (Home con carrusel de portadas →
+- Aplicación: 19 tests de flujo y entrada (Home con carrusel de portadas →
   Biblioteca → Lector → página, TOC, búsqueda con teclado ES/EN, marcadores,
   progreso, subrayados, selección libre y notas, caché de páginas, política de
   refresco E-Ink, perfiles y ajustes de tipografía, orden/filtro/rejilla/
   portadas de Biblioteca, ajustes rápidos del lector, slider/arrastre, estado
   táctil evdev, selector Wi-Fi y parseo de scanList, persistencia y reapertura).
-- Total workspace: 46 tests, clippy `-D warnings` y formato limpios.
+- Total workspace: 47 tests, clippy `-D warnings` y formato limpios.
 - Ebook de ejemplo: 3 entradas TOC, búsqueda "rust", 14 bloques, 299 palabras,
   2 páginas en 1236 × 1648.
 - Verificado en Kindle con KOReader ausente de sus rutas activas; detalle en
@@ -200,8 +201,8 @@ CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_LINKER="$RLD" \
 
 Salidas estáticas:
 
-- `neoreader` (`neoreader-app 0.9.1`) — app autónoma.
-- `neoreader-engine` (`neoreader-engine 0.9.1`) — CLI del motor.
+- `neoreader` (`neoreader-app 0.10.0`) — app autónoma.
+- `neoreader-engine` (`neoreader-engine 0.10.0`) — CLI del motor.
 
 ## Próximos hitos del motor
 
