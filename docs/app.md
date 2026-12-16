@@ -1,8 +1,8 @@
-# NeoReader autónomo 0.7.1
+# NeoReader autónomo 0.8.0
 
-`neoreader-app` v0.7.1 es la aplicación autónoma de NeoReader para
+`neoreader-app` v0.8.0 es la aplicación autónoma de NeoReader para
 Kindle: no carga Lua, no usa módulos de KOReader, no lee sus ajustes ni
-escribe en sus directorios. Usa el motor Rust `neoreader-engine 0.7.1` y pinta
+escribe en sus directorios. Usa el motor Rust `neoreader-engine 0.8.0` y pinta
 su propia interfaz directamente en el framebuffer.
 
 ## Estructura
@@ -58,10 +58,15 @@ app/
     desmarcar la página actual; lista **Marcadores** con extracto del bloque,
     página destino, salto, eliminación y paginación. Se guardan por libro en
     `bookmarks.tsv` con posición exacta (bloque e índice de carácter).
-  - **Subrayados propios:** botón **Subrayar** activa el modo de subrayado;
-    tocando un párrafo se añade o quita un subrayado persistente por libro en
-    `highlights.tsv`. Mientras el modo está activo se muestra una ayuda y la
-    barra de progreso se sustituye por ella.
+  - **Subrayados propios y selección libre:** botón **Subrayar** activa el
+    modo de selección; tocar selecciona la palabra bajo el dedo y arrastrar
+    amplía el rango por palabras dentro del párrafo, con vista previa gris y
+    refresco parcial. Al soltar se guarda el rango exacto en
+    `highlights.tsv` junto con su nota opcional.
+  - **Notas:** botón **Notas (N)** con lista de anotaciones, extracto, nota,
+    página, salto a la anotación, **Nota** (editor con teclado móvil ES/EN,
+    Limpiar y Guardar) y **Quitar**. Compatible con el formato antiguo de
+    subrayado de bloque completo.
   - **Barra de progreso visual:** muestra página, total, porcentaje y una barra
     rellena; tocando cualquiera de sus 20 tramos se salta al porcentaje
     correspondiente del libro.
@@ -112,7 +117,7 @@ No hay migración, importación ni lectura de datos de KOReader. El progreso y e
 ```text
 /mnt/us/neoreader/data/progress.tsv    # ruta<TAB>página<TAB>total
 /mnt/us/neoreader/data/bookmarks.tsv   # ruta<TAB>bloque<TAB>carácter
-/mnt/us/neoreader/data/highlights.tsv  # ruta<TAB>bloque
+/mnt/us/neoreader/data/highlights.tsv  # ruta<TAB>bloque<TAB>inicio<TAB>fin<TAB>nota
 /mnt/us/neoreader/data/last_read.txt
 /mnt/us/neoreader/data/settings.tsv    # autostart/night_mode/refresh_mode…
 ```
@@ -245,7 +250,7 @@ interactivo abierto.
 
 ## Verificación
 
-- `cargo test --workspace`: 42 tests (28 del motor + 14 de la aplicación).
+- `cargo test --workspace`: 43 tests (28 del motor + 15 de la aplicación).
 - `cargo clippy --workspace --all-targets -- -D warnings`: correcto.
 - `cargo fmt --all --check`: correcto.
 - Snapshots de host y Kindle verificados en 1236 × 1648: Home (con carrusel de
@@ -254,8 +259,9 @@ interactivo abierto.
   (claro, noche, Pantalla E-Ink y Texto con perfiles/fuentes), Biblioteca en
   lista/rejilla con portada real, filtro en vivo con teclado, HTML rico con
   imagen, cursiva, negrita, centrado, cita y texto justificado, panel de
-  Ajustes rápidos y **slider de luz frontal**; los PGM de Ajustes coinciden
-  píxel a píxel entre x86_64 y ARMv7.
+  Ajustes rápidos, **slider de luz frontal**, selección libre y **Notas**
+  (lista y editor); los PGM de Ajustes coinciden píxel a píxel entre x86_64 y
+  ARMv7.
 - i18n: catálogos JSON ES/EN, cambio de idioma en Sistema y snapshots de Home
   y Settings en inglés y español verificados en x86_64 y ARMv7.
 - Integración Kindle verificada en dispositivo real: luz frontal `24 / 24`,
