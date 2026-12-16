@@ -1,5 +1,9 @@
 # NeoReader
 
+<p align="center">
+  <img src="docs/assets/logo.svg" alt="NeoReader" width="600">
+</p>
+
 [![CI](https://github.com/alexis900/NeoReader/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/alexis900/NeoReader/actions/workflows/ci.yml)
 
 - **Estado:** NeoReader autónomo `0.12.0` + motor Rust `0.12.0`; sin KOReader
@@ -15,6 +19,27 @@ de 8 bits y el framebuffer del dispositivo.
 > El plugin `NeoReader.koplugin` que existió en las fases 0–1 se conserva como
 > código histórico del repositorio, pero no forma parte de la arquitectura
 > objetivo actual.
+
+## Capturas
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/home.png" width="340" alt="Home"><br><sub><b>Home</b></sub></td>
+    <td align="center"><img src="docs/screenshots/library.png" width="340" alt="Biblioteca"><br><sub><b>Biblioteca</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/reader.png" width="340" alt="Lector"><br><sub><b>Lector</b></sub></td>
+    <td align="center"><img src="docs/screenshots/quick-settings.png" width="340" alt="Ajustes rápidos"><br><sub><b>Ajustes rápidos</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/wifi-networks.png" width="340" alt="Redes Wi-Fi"><br><sub><b>Redes Wi-Fi</b></sub></td>
+    <td align="center"><img src="docs/screenshots/airplane-mode.png" width="340" alt="Modo avión"><br><sub><b>Modo avión</b></sub></td>
+  </tr>
+</table>
+
+Capturas E-Ink de ejemplo en 1236 × 1648 generadas con NeoReader 0.12.0. Las
+capturas históricas del plugin y ficheros PGM de verificación quedan en local
+fuera de Git.
 
 ## Aplicación autónoma 0.12.0
 
@@ -66,8 +91,9 @@ cargo run --release -p neoreader-engine -- search engine/examples/sample.epub ru
 
 ## Vistas históricas de la UI plugin
 
-Las capturas de verificación se conservan en local en `docs/assets/` y no se
-suben al repositorio por el momento.
+Las capturas de verificación de la UI plugin se conservan en local en
+`docs/assets/` y no se suben al repositorio; las capturas de ejemplo de la app
+actual están en `docs/screenshots/`.
 
 ### Home
 
