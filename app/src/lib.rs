@@ -1,4 +1,4 @@
-//! Standalone NeoReader application UI (v0.8.0).
+//! Standalone NeoReader application UI (v0.9.0).
 //!
 //! Independent from KOReader: own screen state, own library scan, own
 //! persistence, own UI painted with `neoreader-engine` primitives.
@@ -22,7 +22,7 @@ use crate::i18n::Language;
 use crate::icons::Icon;
 use crate::platform::diag::DiagStatus;
 use crate::platform::light::LightStatus;
-use crate::platform::wifi::WifiStatus;
+use crate::platform::wifi::{WifiNetwork, WifiStatus};
 
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -65,6 +65,8 @@ pub enum SettingsSubpage {
     Info,
     Text,
     Wifi,
+    WifiNetworks,
+    WifiPassword,
     Ssh,
 }
 
@@ -379,6 +381,13 @@ enum Action {
     BackToRoot,
     ToggleWifi,
     RefreshWifi,
+    OpenWifiNetworks,
+    ScanWifi,
+    SelectWifiNetwork(usize),
+    WifiPagePrev,
+    WifiPageNext,
+    BackToWifi,
+    BackToWifiNetworks,
     SetLightLevel(u8),
     CycleSleepTimeout,
     SleepNow,
@@ -455,6 +464,14 @@ pub struct BookmarkPosition {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WifiConnectRequest {
+    pub ssid: String,
+    pub password: Option<String>,
+    pub open: bool,
+    pub known: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TextHighlight {
     pub block_index: usize,
     pub char_start: usize,
@@ -519,6 +536,12 @@ pub struct App {
     subpage: Option<SettingsSubpage>,
     wifi_status: WifiStatus,
     wifi_change: Option<bool>,
+    wifi_networks: Vec<WifiNetwork>,
+    wifi_scan_page: usize,
+    wifi_target_ssid: Option<String>,
+    wifi_password: String,
+    wifi_message: Option<String>,
+    wifi_connect_request: Option<WifiConnectRequest>,
     light_status: LightStatus,
     light_change: Option<u8>,
     diag: DiagStatus,
@@ -563,6 +586,7 @@ const AUTO_FULL_REFRESH_EVERY: u32 = 8;
 const TOC_PER_PAGE: usize = 7;
 const BOOKMARKS_PER_PAGE: usize = 7;
 const NOTES_PER_PAGE: usize = 5;
+const WIFI_NETWORKS_PER_PAGE: usize = 5;
 
 impl App {
     pub fn new(mut config: AppConfig) -> Result<Self, String> {
@@ -623,6 +647,12 @@ impl App {
             subpage: None,
             wifi_status,
             wifi_change: None,
+            wifi_networks: Vec::new(),
+            wifi_scan_page: 0,
+            wifi_target_ssid: None,
+            wifi_password: String::new(),
+            wifi_message: None,
+            wifi_connect_request: None,
             light_status,
             light_change: None,
             diag,
@@ -763,6 +793,57 @@ impl App {
 
     pub fn take_wifi_change(&mut self) -> Option<bool> {
         self.wifi_change.take()
+    }
+
+    pub fn take_wifi_connect_request(&mut self) -> Option<WifiConnectRequest> {
+        self.wifi_connect_request.take()
+    }
+
+    pub fn wifi_networks(&self) -> &[WifiNetwork] {
+        &self.wifi_networks
+    }
+
+    pub fn wifi_message(&self) -> Option<&str> {
+        self.wifi_message.as_deref()
+    }
+
+    pub fn handle_wifi_connect_result(&mut self, ssid: &str, result: Result<(), String>) {
+        self.refresh_wifi();
+        match result {
+            Ok(()) => {
+                self.wifi_message = None;
+                self.wifi_target_ssid = None;
+                self.wifi_password.clear();
+                if self.screen == Screen::Settings {
+                    self.subpage = Some(SettingsSubpage::Wifi);
+                }
+            }
+            Err(_) => {
+                self.wifi_message = Some(self.tf("error.wifi_connect", &[ssid]));
+            }
+        }
+    }
+
+    fn scan_wifi_networks(&mut self) {
+        self.refresh_wifi();
+        self.wifi_message = None;
+        if !self.wifi_status.enabled {
+            self.wifi_networks.clear();
+            return;
+        }
+        match platform::wifi::scan_networks() {
+            Ok(list) => {
+                self.wifi_networks = list;
+                self.wifi_scan_page = 0;
+                if self.wifi_networks.is_empty() {
+                    self.wifi_message = Some(self.t("settings.wifi_no_networks").to_string());
+                }
+            }
+            Err(_) => {
+                self.wifi_networks.clear();
+                self.wifi_message = Some(self.t("settings.wifi_no_networks").to_string());
+            }
+        }
     }
 
     pub fn refresh_wifi(&mut self) {
@@ -1612,6 +1693,89 @@ impl App {
                 self.wifi_status = platform::wifi::status();
                 true
             }
+            Action::OpenWifiNetworks => {
+                if self.screen == Screen::Settings {
+                    self.subpage = Some(SettingsSubpage::WifiNetworks);
+                    self.wifi_scan_page = 0;
+                    self.keyboard_shift = false;
+                    self.keyboard_symbols = false;
+                    self.scan_wifi_networks();
+                    true
+                } else {
+                    false
+                }
+            }
+            Action::ScanWifi => {
+                self.scan_wifi_networks();
+                true
+            }
+            Action::SelectWifiNetwork(index) => {
+                let Some(network) = self.wifi_networks.get(index).cloned() else {
+                    return false;
+                };
+                if !self.wifi_status.enabled {
+                    return false;
+                }
+                self.wifi_message = None;
+                if network.secured && !network.known {
+                    self.wifi_target_ssid = Some(network.ssid);
+                    self.wifi_password.clear();
+                    self.subpage = Some(SettingsSubpage::WifiPassword);
+                    self.keyboard_shift = false;
+                    self.keyboard_symbols = false;
+                    true
+                } else {
+                    self.wifi_connect_request = Some(WifiConnectRequest {
+                        ssid: network.ssid,
+                        password: None,
+                        open: !network.secured,
+                        known: network.known,
+                    });
+                    true
+                }
+            }
+            Action::WifiPagePrev => {
+                if self.wifi_scan_page == 0 {
+                    return false;
+                }
+                self.wifi_scan_page -= 1;
+                true
+            }
+            Action::WifiPageNext => {
+                let total = self
+                    .wifi_networks
+                    .len()
+                    .div_ceil(WIFI_NETWORKS_PER_PAGE)
+                    .max(1);
+                if self.wifi_scan_page + 1 >= total {
+                    return false;
+                }
+                self.wifi_scan_page += 1;
+                true
+            }
+            Action::BackToWifi => {
+                if self.screen == Screen::Settings {
+                    self.subpage = Some(SettingsSubpage::Wifi);
+                    self.wifi_message = None;
+                    self.refresh_wifi();
+                    true
+                } else {
+                    false
+                }
+            }
+            Action::BackToWifiNetworks => {
+                if self.screen == Screen::Settings
+                    && self.subpage == Some(SettingsSubpage::WifiPassword)
+                {
+                    self.subpage = Some(SettingsSubpage::WifiNetworks);
+                    self.wifi_message = None;
+                    self.wifi_password.clear();
+                    self.wifi_target_ssid = None;
+                    true
+                } else {
+                    false
+                }
+            }
             Action::SetLightLevel(level) => {
                 let max = self.light_status.max.max(1);
                 let new_level = level.min(max);
@@ -1752,6 +1916,13 @@ impl App {
                     }
                     self.note_buffer.push(ch);
                     true
+                } else if self.subpage == Some(SettingsSubpage::WifiPassword) {
+                    if self.wifi_password.chars().count() >= 64 {
+                        return false;
+                    }
+                    self.wifi_password.push(ch);
+                    self.wifi_message = None;
+                    true
                 } else if self.library_filter_open {
                     if self.library_filter.chars().count() >= 28 {
                         return false;
@@ -1770,6 +1941,12 @@ impl App {
             Action::SearchBackspace => {
                 if self.note_edit_index.is_some() {
                     self.note_buffer.pop().is_some()
+                } else if self.subpage == Some(SettingsSubpage::WifiPassword) {
+                    let changed = self.wifi_password.pop().is_some();
+                    if changed {
+                        self.wifi_message = None;
+                    }
+                    changed
                 } else if self.library_filter_open {
                     let changed = self.library_filter.pop().is_some();
                     if changed {
@@ -1786,6 +1963,13 @@ impl App {
                         return false;
                     }
                     self.note_buffer.clear();
+                    true
+                } else if self.subpage == Some(SettingsSubpage::WifiPassword) {
+                    if self.wifi_password.is_empty() {
+                        return false;
+                    }
+                    self.wifi_password.clear();
+                    self.wifi_message = None;
                     true
                 } else if self.library_filter_open {
                     if self.library_filter.is_empty() {
@@ -1830,6 +2014,25 @@ impl App {
                         let _ = self.save_highlights();
                     }
                     self.note_buffer.clear();
+                    return true;
+                }
+                if self.subpage == Some(SettingsSubpage::WifiPassword) {
+                    let password = self.wifi_password.trim().to_string();
+                    if password.chars().count() < 8 {
+                        self.wifi_message =
+                            Some(self.t("settings.wifi_password_short").to_string());
+                        return true;
+                    }
+                    let Some(ssid) = self.wifi_target_ssid.clone() else {
+                        return false;
+                    };
+                    self.wifi_connect_request = Some(WifiConnectRequest {
+                        ssid,
+                        password: Some(password),
+                        open: false,
+                        known: false,
+                    });
+                    self.wifi_message = None;
                     return true;
                 }
                 if self.library_filter_open {
@@ -5363,9 +5566,13 @@ impl App {
                 }
             }
             SettingsSection::Network => {
-                if self.subpage == Some(SettingsSubpage::Wifi)
-                    || self.subpage == Some(SettingsSubpage::Ssh)
-                {
+                if matches!(
+                    self.subpage,
+                    Some(SettingsSubpage::Wifi)
+                        | Some(SettingsSubpage::WifiNetworks)
+                        | Some(SettingsSubpage::WifiPassword)
+                        | Some(SettingsSubpage::Ssh)
+                ) {
                     self.render_network_page(&mut bmp, targets);
                 } else {
                     self.draw_section_title(
@@ -5941,11 +6148,25 @@ impl App {
                     self.draw_text(bmp, label, card.x + 114, row_y + 38, 24.0, true, 0);
                     self.draw_text(bmp, value, card.x + 114, row_y + 82, 32.0, false, 0);
                 }
-                let refresh_rect = Rect {
+                let networks_rect = Rect {
                     x: MARGIN,
                     y: 1040,
                     w: content_w,
-                    h: 104,
+                    h: 112,
+                };
+                self.draw_icon_button(
+                    bmp,
+                    networks_rect,
+                    self.t("settings.wifi_networks"),
+                    Icon::Wifi,
+                    Action::OpenWifiNetworks,
+                    targets,
+                );
+                let refresh_rect = Rect {
+                    x: MARGIN,
+                    y: 1168,
+                    w: content_w,
+                    h: 96,
                 };
                 self.draw_icon_button(
                     bmp,
@@ -5959,11 +6180,249 @@ impl App {
                     bmp,
                     self.t("settings.wifi_help"),
                     MARGIN,
-                    1210,
-                    24.0,
+                    1320,
+                    22.0,
                     false,
                     0,
                 );
+            }
+            Some(SettingsSubpage::WifiNetworks) => {
+                let back_rect = Rect {
+                    x: MARGIN,
+                    y: 382,
+                    w: 300,
+                    h: 68,
+                };
+                self.draw_icon_button(
+                    bmp,
+                    back_rect,
+                    self.t("common.back"),
+                    Icon::ChevronLeft,
+                    Action::BackToWifi,
+                    targets,
+                );
+                self.draw_section_title(
+                    bmp,
+                    if self.wifi_status.enabled {
+                        Icon::Wifi
+                    } else {
+                        Icon::WifiOff
+                    },
+                    self.t("settings.wifi_networks"),
+                    516,
+                );
+                let scan_rect = Rect {
+                    x: PAGE_W - MARGIN - 260,
+                    y: 452,
+                    w: 260,
+                    h: 68,
+                };
+                self.draw_icon_button(
+                    bmp,
+                    scan_rect,
+                    self.t("settings.wifi_scan"),
+                    Icon::Refresh,
+                    Action::ScanWifi,
+                    targets,
+                );
+                if !self.wifi_status.enabled {
+                    self.draw_text(
+                        bmp,
+                        self.t("settings.wifi_off_hint"),
+                        MARGIN,
+                        620,
+                        28.0,
+                        false,
+                        0,
+                    );
+                    let enable_rect = Rect {
+                        x: MARGIN,
+                        y: 676,
+                        w: 420,
+                        h: 104,
+                    };
+                    self.draw_icon_button(
+                        bmp,
+                        enable_rect,
+                        self.t("settings.wifi_turn_on"),
+                        Icon::Wifi,
+                        Action::ToggleWifi,
+                        targets,
+                    );
+                } else if self.wifi_networks.is_empty() {
+                    let message = self
+                        .wifi_message
+                        .clone()
+                        .unwrap_or_else(|| self.t("settings.wifi_no_networks").to_string());
+                    let message = self.truncate_text(&message, content_w as f32, 26.0, false);
+                    self.draw_text(bmp, &message, MARGIN, 620, 26.0, false, 0);
+                } else {
+                    let total_pages = self
+                        .wifi_networks
+                        .len()
+                        .div_ceil(WIFI_NETWORKS_PER_PAGE)
+                        .max(1);
+                    let page = self.wifi_scan_page.min(total_pages - 1);
+                    let start = page * WIFI_NETWORKS_PER_PAGE;
+                    let mut list_y = 556;
+                    if let Some(message) = &self.wifi_message {
+                        let message = self.truncate_text(message, content_w as f32, 22.0, false);
+                        self.draw_text(bmp, &message, MARGIN, 560, 22.0, false, 0);
+                        list_y = 584;
+                    }
+                    let row_h = 146;
+                    for (row, index) in (start
+                        ..self.wifi_networks.len().min(start + WIFI_NETWORKS_PER_PAGE))
+                        .enumerate()
+                    {
+                        let network = &self.wifi_networks[index];
+                        let rect = Rect {
+                            x: MARGIN,
+                            y: list_y + row as i32 * row_h,
+                            w: content_w,
+                            h: 128,
+                        };
+                        self.draw_frame(bmp, rect, 2, 0);
+                        let ssid =
+                            self.truncate_text(&network.ssid, (content_w - 150) as f32, 30.0, true);
+                        self.draw_text(bmp, &ssid, rect.x + 28, rect.y + 48, 30.0, true, 0);
+                        let signal = self.tf(
+                            "settings.wifi_signal",
+                            &[&network.signal.to_string(), &network.max_signal.to_string()],
+                        );
+                        let security = if network.known {
+                            self.t("settings.wifi_known")
+                        } else if network.secured {
+                            self.t("settings.wifi_secured")
+                        } else {
+                            self.t("settings.wifi_open")
+                        };
+                        let meta = format!("{signal} · {security}");
+                        let meta = self.truncate_text(&meta, (content_w - 150) as f32, 22.0, false);
+                        self.draw_text(bmp, &meta, rect.x + 28, rect.y + 90, 22.0, false, 0);
+                        icons::draw(
+                            bmp,
+                            Icon::ChevronRight,
+                            rect.x + rect.w - 58,
+                            rect.y + (rect.h - 34) / 2,
+                            34,
+                            0,
+                        );
+                        targets.push(HitTarget {
+                            rect,
+                            action: Action::SelectWifiNetwork(index),
+                        });
+                    }
+                    if total_pages > 1 {
+                        let y = 1316;
+                        let prev_rect = Rect {
+                            x: MARGIN,
+                            y,
+                            w: 250,
+                            h: 64,
+                        };
+                        let next_rect = Rect {
+                            x: PAGE_W - MARGIN - 250,
+                            y,
+                            w: 250,
+                            h: 64,
+                        };
+                        if page > 0 {
+                            self.draw_button(
+                                bmp,
+                                prev_rect,
+                                self.t("library.previous"),
+                                Action::WifiPagePrev,
+                                targets,
+                            );
+                        }
+                        if page + 1 < total_pages {
+                            self.draw_button(
+                                bmp,
+                                next_rect,
+                                self.t("library.next"),
+                                Action::WifiPageNext,
+                                targets,
+                            );
+                        }
+                        let pager = format!("{} / {}", page + 1, total_pages);
+                        self.draw_text(bmp, &pager, MARGIN, 1420, 22.0, false, 0);
+                    }
+                }
+            }
+            Some(SettingsSubpage::WifiPassword) => {
+                let back_rect = Rect {
+                    x: MARGIN,
+                    y: 382,
+                    w: 300,
+                    h: 68,
+                };
+                self.draw_icon_button(
+                    bmp,
+                    back_rect,
+                    self.t("common.back"),
+                    Icon::ChevronLeft,
+                    Action::BackToWifiNetworks,
+                    targets,
+                );
+                self.draw_section_title(
+                    bmp,
+                    Icon::Lock,
+                    self.t("settings.wifi_password_title"),
+                    516,
+                );
+                let target = self.wifi_target_ssid.clone().unwrap_or_default();
+                let target_label = self.tf("settings.wifi_password_label", &[&target]);
+                let target_label = self.truncate_text(&target_label, content_w as f32, 26.0, true);
+                self.draw_text(bmp, &target_label, MARGIN, 574, 26.0, true, 0);
+                if let Some(message) = &self.wifi_message {
+                    let message = self.truncate_text(message, content_w as f32, 22.0, false);
+                    self.draw_text(bmp, &message, MARGIN, 612, 22.0, false, 0);
+                }
+                let input = Rect {
+                    x: MARGIN,
+                    y: 636,
+                    w: content_w,
+                    h: 104,
+                };
+                self.draw_frame(bmp, input, 2, 0);
+                let clear_rect = Rect {
+                    x: input.x + input.w - 156,
+                    y: input.y + 18,
+                    w: 140,
+                    h: 68,
+                };
+                self.draw_key(
+                    bmp,
+                    clear_rect,
+                    self.t("search.clear"),
+                    Action::SearchClear,
+                    targets,
+                );
+                let input_max = (clear_rect.x - 16 - (input.x + 24)) as f32;
+                if self.wifi_password.is_empty() {
+                    let placeholder = self.truncate_text(
+                        self.t("settings.wifi_password_placeholder"),
+                        input_max,
+                        28.0,
+                        false,
+                    );
+                    self.draw_text(
+                        bmp,
+                        &placeholder,
+                        input.x + 24,
+                        input.y + 62,
+                        28.0,
+                        false,
+                        0,
+                    );
+                } else {
+                    let masked = "•".repeat(self.wifi_password.chars().count());
+                    let masked = self.truncate_text(&masked, input_max, 32.0, true);
+                    self.draw_text(bmp, &masked, input.x + 24, input.y + 64, 32.0, true, 0);
+                }
+                let connect_label = self.t("settings.wifi_connect");
+                self.draw_keyboard(bmp, targets, connect_label);
             }
             Some(SettingsSubpage::Ssh) => {
                 self.draw_section_title(
@@ -7353,6 +7812,107 @@ mod tests {
         assert_eq!(loaded.len(), 1);
         assert_eq!(loaded[0].block_index, 0);
         assert_eq!(loaded[0].char_end, usize::MAX);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn wifi_networks_selection_password_and_results() {
+        let root = temp_dir("wifi");
+        let library = root.join("library");
+        let data = root.join("data");
+        fs::create_dir_all(&library).unwrap();
+        let mut app = App::new(AppConfig::new(&library, &data)).unwrap();
+        app.screen = Screen::Settings;
+        app.settings_section = SettingsSection::Network;
+        app.subpage = Some(SettingsSubpage::WifiNetworks);
+        app.wifi_status.enabled = true;
+        app.wifi_status.connected = true;
+        app.wifi_status.ssid = Some("MiRed".into());
+        app.wifi_networks = vec![
+            WifiNetwork {
+                ssid: "MiRed".into(),
+                signal: 5,
+                max_signal: 5,
+                secured: true,
+                known: true,
+                key_mgmt: "WPA2 PSK".into(),
+            },
+            WifiNetwork {
+                ssid: "Casa".into(),
+                signal: 4,
+                max_signal: 5,
+                secured: true,
+                known: false,
+                key_mgmt: "WPA2 PSK".into(),
+            },
+            WifiNetwork {
+                ssid: "Bar".into(),
+                signal: 3,
+                max_signal: 5,
+                secured: false,
+                known: false,
+                key_mgmt: String::new(),
+            },
+        ];
+        let screen = app.render();
+        assert!(screen.ink_ratio() > 0.001);
+
+        // Known network: connect directly with cmConnect.
+        assert!(app.tap(618, 620));
+        let request = app.take_wifi_connect_request().unwrap();
+        assert_eq!(request.ssid, "MiRed");
+        assert!(request.known);
+        assert!(request.password.is_none());
+        app.handle_wifi_connect_result("MiRed", Ok(()));
+        assert_eq!(app.subpage(), Some(SettingsSubpage::Wifi));
+        app.wifi_status.enabled = true; // host snapshot has no real wifid
+        let _ = app.render();
+
+        // Secured unknown network: password screen, short password rejected.
+        app.subpage = Some(SettingsSubpage::WifiNetworks);
+        let _ = app.render();
+        assert!(app.tap(618, 766));
+        assert_eq!(app.subpage(), Some(SettingsSubpage::WifiPassword));
+        let password_screen = app.render();
+        assert!(password_screen.ink_ratio() > 0.001);
+        app.wifi_password = "abc".into();
+        let _ = app.render();
+        assert!(app.tap(1074, 1288)); // connect with too-short password
+        assert!(app.take_wifi_connect_request().is_none());
+        assert!(app.wifi_message().is_some());
+
+        app.wifi_password = "secreto123".into();
+        let _ = app.render();
+        assert!(app.tap(1074, 1288));
+        let request = app.take_wifi_connect_request().unwrap();
+        assert_eq!(request.ssid, "Casa");
+        assert_eq!(request.password.as_deref(), Some("secreto123"));
+        assert!(!request.open && !request.known);
+        app.handle_wifi_connect_result("Casa", Err("timeout".into()));
+        assert_eq!(app.subpage(), Some(SettingsSubpage::WifiPassword));
+        assert!(app.wifi_message().is_some());
+        let _ = app.render();
+
+        // Back to network list and connect an open network.
+        assert!(app.tap(222, 416));
+        assert_eq!(app.subpage(), Some(SettingsSubpage::WifiNetworks));
+        app.wifi_status.enabled = true;
+        let _ = app.render();
+        assert!(app.tap(618, 912));
+        let request = app.take_wifi_connect_request().unwrap();
+        assert_eq!(request.ssid, "Bar");
+        assert!(request.password.is_none());
+        assert!(request.open);
+        assert!(!request.known);
+        app.handle_wifi_connect_result("Bar", Ok(()));
+        assert_eq!(app.subpage(), Some(SettingsSubpage::Wifi));
+
+        // Wi-Fi disabled shows the off hint and enable button.
+        app.subpage = Some(SettingsSubpage::WifiNetworks);
+        app.wifi_status.enabled = false;
+        app.wifi_networks.clear();
+        let disabled = app.render();
+        assert!(disabled.ink_ratio() > 0.001);
         let _ = fs::remove_dir_all(&root);
     }
 

@@ -227,10 +227,29 @@ oscuro persistido, sin pasar por KOReader.
 - Selección libre, notas, edición, salto y eliminación cubiertos por
   `reader_free_selection_notes_and_list`; 43 tests OK.
 
+## Release 0.9.0 (verificación posterior)
+
+- Binario desplegado: `/mnt/us/neoreader/neoreader`, SHA-256
+  `3a883e7e8f179fa5a861ee261bb3296d9753bd1ace9b84edd2aee8916a4b301b`.
+- `neoreader --version` en el Kindle (`10.0.1.32:2222`) responde
+  `neoreader 0.9.0`.
+- App activa PID `8306`; Dropbear propio PID `8330`.
+- Snapshots ARM en `/mnt/us/neoreader/verify-090/`:
+  - `wifi-page.pgm`: Ajustes → Red → Wi-Fi con estado Conectado, SSID
+    `AMP_HOME`, IP `10.0.1.32`, botón **Redes Wi-Fi** y Actualizar estado.
+  - `networks.pgm`: escaneo real vía `wifid` con `AMP_HOME` (Señal 5/5 ·
+    Recordada), `ZTE_2.4G_x3CcHP` (5/5 · Protegida) y `Livebox6s-00E8`
+    (1/5 · Protegida); botón Actualizar.
+  - `password.pgm`: pantalla **Contraseña Wi-Fi** para `ZTE_2.4G_x3CcHP` con
+    teclado móvil ES/EN, campo enmascarado/placeholder, Limpiar y Conectar.
+- Test de flujo WiFi (red guardada, protegida con contraseña corta/validación,
+  red abierta, error de conexión, vuelta y estado desactivado) y test de parseo
+  de `scanList`; 45 tests OK.
+
 ## Pruebas
 
 ```text
 cargo fmt --all --check                                OK
 cargo clippy --workspace --all-targets -- -D warnings  OK
-cargo test --workspace                                 43 tests OK
+cargo test --workspace                                 45 tests OK
 ```

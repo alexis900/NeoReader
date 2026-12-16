@@ -1,8 +1,10 @@
 //! Read Wi-Fi status and toggle the Kindle Wi-Fi service via LIPC.
 
+use std::collections::HashMap;
 use std::fs;
+use std::io::Write;
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::thread;
 use std::time::Duration;
 
@@ -110,4 +112,289 @@ pub fn set_enabled(enabled: bool) -> Result<(), String> {
         thread::sleep(Duration::from_millis(100));
     }
     Ok(())
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WifiNetwork {
+    pub ssid: String,
+    pub signal: u8,
+    pub max_signal: u8,
+    pub secured: bool,
+    pub known: bool,
+    pub key_mgmt: String,
+}
+
+fn lipc_get_string(property: &str) -> Option<String> {
+    if !Path::new("/usr/bin/lipc-get-prop").exists() {
+        return None;
+    }
+    let output = Command::new("/usr/bin/lipc-get-prop")
+        .args(["-s", "com.lab126.wifid", property])
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    Some(String::from_utf8_lossy(&output.stdout).trim().to_string())
+}
+
+fn lipc_set_string(property: &str, value: &str) -> Result<(), String> {
+    if !Path::new("/usr/bin/lipc-set-prop").exists() {
+        return Err("lipc-set-prop not available".into());
+    }
+    let status = Command::new("/usr/bin/lipc-set-prop")
+        .args(["-s", "com.lab126.wifid", property, value])
+        .status()
+        .map_err(|err| format!("set Wi-Fi {property}: {err}"))?;
+    if !status.success() {
+        return Err(format!("lipc-set-prop {property} exited with {status}"));
+    }
+    Ok(())
+}
+
+fn hash_read(property: &str) -> Option<String> {
+    if !Path::new("/usr/bin/lipc-hash-prop").exists() {
+        return None;
+    }
+    let output = Command::new("/usr/bin/lipc-hash-prop")
+        .args(["-n", "com.lab126.wifid", property])
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    Some(String::from_utf8_lossy(&output.stdout).to_string())
+}
+
+fn hash_write(property: &str, input: &str) -> Result<String, String> {
+    if !Path::new("/usr/bin/lipc-hash-prop").exists() {
+        return Err("lipc-hash-prop not available".into());
+    }
+    let mut child = Command::new("/usr/bin/lipc-hash-prop")
+        .args(["com.lab126.wifid", property])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|err| format!("run lipc-hash-prop {property}: {err}"))?;
+    if let Some(mut stdin) = child.stdin.take() {
+        stdin
+            .write_all(input.as_bytes())
+            .map_err(|err| format!("write {property}: {err}"))?;
+    }
+    let output = child
+        .wait_with_output()
+        .map_err(|err| format!("wait lipc-hash-prop {property}: {err}"))?;
+    if !output.status.success() {
+        return Err(format!(
+            "lipc-hash-prop {property}: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).to_string())
+}
+
+fn parse_hash_blocks(text: &str) -> Vec<HashMap<String, String>> {
+    let mut blocks = Vec::new();
+    let mut current: Option<HashMap<String, String>> = None;
+    for raw in text.lines() {
+        let line = raw.trim();
+        if line.starts_with("Hash Index:") {
+            if let Some(map) = current.take() {
+                blocks.push(map);
+            }
+            current = Some(HashMap::new());
+            continue;
+        }
+        let Some(map) = current.as_mut() else {
+            continue;
+        };
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
+        let key = key.trim();
+        if key.is_empty() {
+            continue;
+        }
+        let mut value = value.trim().to_string();
+        if value.starts_with('"') && value.ends_with('"') && value.len() >= 2 {
+            value = value[1..value.len() - 1]
+                .replace("\\\"", "\"")
+                .replace("\\\\", "\\");
+        } else if value.starts_with('(') && value.ends_with(')') && value.len() >= 2 {
+            value = value[1..value.len() - 1].to_string();
+        }
+        map.insert(key.to_string(), value);
+    }
+    if let Some(map) = current {
+        blocks.push(map);
+    }
+    blocks
+}
+
+fn parse_networks(output: &str) -> Vec<WifiNetwork> {
+    let mut networks: Vec<WifiNetwork> = Vec::new();
+    for block in parse_hash_blocks(output) {
+        let ssid = block.get("essid").cloned().unwrap_or_default();
+        if ssid.is_empty() {
+            continue;
+        }
+        let signal = block
+            .get("signal")
+            .and_then(|value| value.parse::<u8>().ok())
+            .unwrap_or(0);
+        let max_signal = block
+            .get("signal_max")
+            .and_then(|value| value.parse::<u8>().ok())
+            .unwrap_or(5)
+            .max(1);
+        let network = WifiNetwork {
+            ssid,
+            signal: signal.min(max_signal),
+            max_signal,
+            secured: block.get("secured").is_some_and(|value| value == "yes"),
+            known: block.get("known").is_some_and(|value| value == "yes"),
+            key_mgmt: block.get("key_mgmt").cloned().unwrap_or_default(),
+        };
+        if let Some(existing) = networks.iter_mut().find(|item| item.ssid == network.ssid) {
+            if network.signal > existing.signal {
+                *existing = network;
+            }
+        } else {
+            networks.push(network);
+        }
+    }
+    networks.sort_by(|a, b| {
+        b.signal
+            .cmp(&a.signal)
+            .then_with(|| a.ssid.to_lowercase().cmp(&b.ssid.to_lowercase()))
+    });
+    networks
+}
+
+/// Trigger a wifid scan and return deduplicated visible networks sorted by signal.
+pub fn scan_networks() -> Result<Vec<WifiNetwork>, String> {
+    if lipc_enabled() == Some(false) {
+        return Ok(Vec::new());
+    }
+    lipc_set_string("scan", "")?;
+    // wifid flips scanState to "scanning" and back to "idle". Give it a moment
+    // to start, then wait up to ~8 seconds for completion.
+    let mut saw_active = false;
+    for attempt in 0..50 {
+        thread::sleep(Duration::from_millis(160));
+        let state = lipc_get_string("scanState");
+        if state.as_deref().is_some_and(|value| value != "idle") {
+            saw_active = true;
+        }
+        if saw_active && state.as_deref() == Some("idle") {
+            break;
+        }
+        if !saw_active && attempt >= 4 {
+            break;
+        }
+    }
+    let output = hash_read("scanList").ok_or_else(|| "no scanList from wifid".to_string())?;
+    Ok(parse_networks(&output))
+}
+
+fn quote_hash(value: &str) -> String {
+    value.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
+fn psk_for(ssid: &str, password: &str) -> Result<String, String> {
+    let password = password.trim();
+    if password.len() == 64 && password.chars().all(|ch| ch.is_ascii_hexdigit()) {
+        return Ok(password.to_ascii_lowercase());
+    }
+    let output = Command::new("/usr/bin/wpa_passphrase")
+        .args([ssid, password])
+        .output()
+        .map_err(|err| format!("wpa_passphrase: {err}"))?;
+    if !output.status.success() {
+        return Err("wpa_passphrase failed".into());
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    text.lines()
+        .find_map(|line| line.trim().strip_prefix("psk="))
+        .map(|value| value.trim().to_string())
+        .ok_or_else(|| "wpa_passphrase returned no psk".to_string())
+}
+
+/// Create/connect a network profile through the Kindle wifid service and wait
+/// for the association + DHCP to complete.
+pub fn connect(ssid: &str, password: Option<&str>, open: bool, known: bool) -> Result<(), String> {
+    if lipc_enabled() == Some(false) {
+        set_enabled(true)?;
+    }
+    if !known {
+        let profile = if open {
+            format!(
+                "{{ essid = \"{}\", secured = \"no\", smethod = \"open\" }}",
+                quote_hash(ssid)
+            )
+        } else {
+            let password = password.ok_or_else(|| "missing Wi-Fi password".to_string())?;
+            let psk = psk_for(ssid, password)?;
+            format!(
+                "{{ essid = \"{}\", smethod = \"wpa2\", secured = \"yes\", psk = \"{}\" }}",
+                quote_hash(ssid),
+                quote_hash(&psk)
+            )
+        };
+        hash_write("createProfile", &profile)?;
+    }
+    lipc_set_string("cmConnect", ssid)?;
+    for _ in 0..80 {
+        thread::sleep(Duration::from_millis(250));
+        let status = status();
+        if status.connected && status.ssid.as_deref() == Some(ssid) {
+            return Ok(());
+        }
+    }
+    Err(format!("could not connect to {ssid}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_and_dedupes_scan_list() {
+        let text = r#"Hash Index: 0
+    bssid = "aa:bb:cc:dd:ee:01"
+    essid = "Casa"
+    secured = "yes"
+    known = "yes"
+    netid = (4)
+    signal = (3)
+    signal_max = (5)
+    key_mgmt = "WPA2 PSK"
+
+Hash Index: 1
+    essid = "Casa"
+    secured = "yes"
+    known = "yes"
+    signal = (5)
+    signal_max = (5)
+    key_mgmt = "WPA2 PSK"
+
+Hash Index: 2
+    essid = "Abierta"
+    secured = "no"
+    known = "no"
+    signal = (2)
+    signal_max = (5)
+    key_mgmt = ""
+"#;
+        let networks = parse_networks(text);
+        assert_eq!(networks.len(), 2);
+        assert_eq!(networks[0].ssid, "Casa");
+        assert_eq!(networks[0].signal, 5);
+        assert!(networks[0].secured);
+        assert!(networks[0].known);
+        assert_eq!(networks[1].ssid, "Abierta");
+        assert!(!networks[1].secured);
+        assert!(!networks[1].known);
+    }
 }

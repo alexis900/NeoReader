@@ -1,8 +1,8 @@
-# NeoReader autónomo 0.8.0
+# NeoReader autónomo 0.9.0
 
-`neoreader-app` v0.8.0 es la aplicación autónoma de NeoReader para
+`neoreader-app` v0.9.0 es la aplicación autónoma de NeoReader para
 Kindle: no carga Lua, no usa módulos de KOReader, no lee sus ajustes ni
-escribe en sus directorios. Usa el motor Rust `neoreader-engine 0.8.0` y pinta
+escribe en sus directorios. Usa el motor Rust `neoreader-engine 0.9.0` y pinta
 su propia interfaz directamente en el framebuffer.
 
 ## Estructura
@@ -96,8 +96,16 @@ app/
     (**Compacto / Normal / Grande**), familia **Sans / Serif / Mono**,
     tamaño, márgenes, interlineado, **Justificar texto**, **Sangría**
     (0/1/2 em) y **Espacio entre párrafos** (0.0/0.5/1.0/1.5 em).
-  - **Red:** subapartados **Wi-Fi** (estado, SSID/IP, activar/desactivar y
-    actualizar) y **SSH** (interruptor del servidor propio).
+  - **Red:** subapartados **Wi-Fi** (estado, SSID/IP, activar/desactivar,
+    actualizar y **Redes Wi-Fi**) y **SSH** (interruptor del servidor propio).
+    - **Redes Wi-Fi:** escaneo real con `wifid`, lista paginada (5 por página)
+      con SSID, señal 1–5 y estado Recordada/Protegida/Abierta. Tocar una red
+      abierta o guardada conecta directamente; una protegida no guardada abre
+      **Contraseña Wi-Fi** con teclado móvil ES/EN, enmascarado, Limpiar y
+      validación de 8 caracteres mínimos. La conexión crea perfil con
+      `createProfile` (PSK vía `wpa_passphrase`) y usa `cmConnect`; los errores
+      y el estado se muestran en pantalla. La contraseña no se guarda en
+      `settings.tsv`.
   - **Sistema:** diagnóstico en vivo (batería, uptime, memoria), **Información**
     como subapartado (Dispositivo, Pantalla, Motor, Tema y créditos) y selector
     de **Idioma: Español / English**.
@@ -250,7 +258,7 @@ interactivo abierto.
 
 ## Verificación
 
-- `cargo test --workspace`: 43 tests (28 del motor + 15 de la aplicación).
+- `cargo test --workspace`: 45 tests (28 del motor + 17 de la aplicación).
 - `cargo clippy --workspace --all-targets -- -D warnings`: correcto.
 - `cargo fmt --all --check`: correcto.
 - Snapshots de host y Kindle verificados en 1236 × 1648: Home (con carrusel de
@@ -259,9 +267,9 @@ interactivo abierto.
   (claro, noche, Pantalla E-Ink y Texto con perfiles/fuentes), Biblioteca en
   lista/rejilla con portada real, filtro en vivo con teclado, HTML rico con
   imagen, cursiva, negrita, centrado, cita y texto justificado, panel de
-  Ajustes rápidos, **slider de luz frontal**, selección libre y **Notas**
-  (lista y editor); los PGM de Ajustes coinciden píxel a píxel entre x86_64 y
-  ARMv7.
+  Ajustes rápidos, **slider de luz frontal**, selección libre, **Notas**
+  (lista y editor) y **Redes Wi-Fi**; los PGM de Ajustes coinciden píxel a
+  píxel entre x86_64 y ARMv7.
 - i18n: catálogos JSON ES/EN, cambio de idioma en Sistema y snapshots de Home
   y Settings en inglés y español verificados en x86_64 y ARMv7.
 - Integración Kindle verificada en dispositivo real: luz frontal `24 / 24`,
