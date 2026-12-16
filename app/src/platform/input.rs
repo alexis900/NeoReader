@@ -82,6 +82,10 @@ pub struct EvdevInput {
     screen_height: i32,
     x_range: Option<(i32, i32)>,
     y_range: Option<(i32, i32)>,
+    x: i32,
+    y: i32,
+    down: bool,
+    pending_move: bool,
 }
 
 impl EvdevInput {
@@ -104,6 +108,10 @@ impl EvdevInput {
             screen_height,
             x_range,
             y_range,
+            x: 0,
+            y: 0,
+            down: false,
+            pending_move: false,
         })
     }
 
@@ -146,7 +154,7 @@ impl EvdevInput {
     }
 
     /// Wait for one touch release and return screen coordinates.
-    pub fn wait_tap(&self) -> Result<(i32, i32), String> {
+    pub fn wait_tap(&mut self) -> Result<(i32, i32), String> {
         loop {
             if let Some(TouchEvent::Tap(x, y)) = self.wait_touch_timeout(-1)? {
                 return Ok((x, y));
@@ -156,7 +164,7 @@ impl EvdevInput {
 
     /// Wait up to `timeout_ms` milliseconds for a touch release. `-1` blocks.
     /// Intermediate finger moves are ignored.
-    pub fn wait_tap_timeout(&self, timeout_ms: i32) -> Result<Option<(i32, i32)>, String> {
+    pub fn wait_tap_timeout(&mut self, timeout_ms: i32) -> Result<Option<(i32, i32)>, String> {
         loop {
             match self.wait_touch_timeout(timeout_ms)? {
                 None => return Ok(None),
@@ -166,12 +174,9 @@ impl EvdevInput {
         }
     }
 
-    /// Wait for a touch move while pressed or a touch release.
-    pub fn wait_touch_timeout(&self, timeout_ms: i32) -> Result<Option<TouchEvent>, String> {
-        let mut x = 0i32;
-        let mut y = 0i32;
-        let mut down = false;
-        let mut pending_move = false;
+    /// Wait for a touch move while pressed or a touch release. Touch state is
+    /// preserved between calls so a press/move event does not lose the release.
+    pub fn wait_touch_timeout(&mut self, timeout_ms: i32) -> Result<Option<TouchEvent>, String> {
         loop {
             let mut poll_fd = libc::pollfd {
                 fd: self.fd,
@@ -190,47 +195,67 @@ impl EvdevInput {
                 return Ok(None);
             }
             let event = self.read_event()?;
-            match (event.type_, event.code) {
-                (EV_ABS, ABS_X) | (EV_ABS, ABS_MT_POSITION_X) => {
-                    x = event.value;
-                    if down {
-                        pending_move = true;
-                    }
-                }
-                (EV_ABS, ABS_Y) | (EV_ABS, ABS_MT_POSITION_Y) => {
-                    y = event.value;
-                    if down {
-                        pending_move = true;
-                    }
-                }
-                (EV_ABS, ABS_MT_TRACKING_ID) => {
-                    if event.value >= 0 {
-                        down = true;
-                    } else if down {
-                        return Ok(Some(TouchEvent::Tap(
-                            map_axis(x, self.x_range, self.screen_width),
-                            map_axis(y, self.y_range, self.screen_height),
-                        )));
-                    }
-                }
-                (EV_KEY, BTN_TOUCH) => {
-                    if event.value == 1 {
-                        down = true;
-                    } else if event.value == 0 && down {
-                        return Ok(Some(TouchEvent::Tap(
-                            map_axis(x, self.x_range, self.screen_width),
-                            map_axis(y, self.y_range, self.screen_height),
-                        )));
-                    }
-                }
-                (EV_SYN, _) if down && pending_move => {
-                    return Ok(Some(TouchEvent::Move(
-                        map_axis(x, self.x_range, self.screen_width),
-                        map_axis(y, self.y_range, self.screen_height),
-                    )));
-                }
-                _ => {}
+            if let Some(event) = self.process_event(event) {
+                return Ok(Some(event));
             }
+        }
+    }
+
+    fn process_event(&mut self, event: InputEvent) -> Option<TouchEvent> {
+        match (event.type_, event.code) {
+            (EV_ABS, ABS_X) | (EV_ABS, ABS_MT_POSITION_X) => {
+                self.x = event.value;
+                if self.down {
+                    self.pending_move = true;
+                }
+                None
+            }
+            (EV_ABS, ABS_Y) | (EV_ABS, ABS_MT_POSITION_Y) => {
+                self.y = event.value;
+                if self.down {
+                    self.pending_move = true;
+                }
+                None
+            }
+            (EV_ABS, ABS_MT_TRACKING_ID) => {
+                if event.value >= 0 {
+                    self.down = true;
+                    self.pending_move = false;
+                    None
+                } else if self.down {
+                    self.down = false;
+                    self.pending_move = false;
+                    Some(TouchEvent::Tap(
+                        map_axis(self.x, self.x_range, self.screen_width),
+                        map_axis(self.y, self.y_range, self.screen_height),
+                    ))
+                } else {
+                    None
+                }
+            }
+            (EV_KEY, BTN_TOUCH) => {
+                if event.value == 1 {
+                    self.down = true;
+                    None
+                } else if event.value == 0 && self.down {
+                    self.down = false;
+                    self.pending_move = false;
+                    Some(TouchEvent::Tap(
+                        map_axis(self.x, self.x_range, self.screen_width),
+                        map_axis(self.y, self.y_range, self.screen_height),
+                    ))
+                } else {
+                    None
+                }
+            }
+            (EV_SYN, _) if self.down && self.pending_move => {
+                self.pending_move = false;
+                Some(TouchEvent::Move(
+                    map_axis(self.x, self.x_range, self.screen_width),
+                    map_axis(self.y, self.y_range, self.screen_height),
+                ))
+            }
+            _ => None,
         }
     }
 }
@@ -240,5 +265,60 @@ impl Drop for EvdevInput {
         unsafe {
             libc::close(self.fd);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn event(type_: u16, code: u16, value: i32) -> InputEvent {
+        InputEvent {
+            time: libc::timeval {
+                tv_sec: 0,
+                tv_usec: 0,
+            },
+            type_,
+            code,
+            value,
+        }
+    }
+
+    #[test]
+    fn preserves_touch_state_between_move_and_release() {
+        let mut input = EvdevInput {
+            fd: -1,
+            screen_width: 1236,
+            screen_height: 1648,
+            x_range: None,
+            y_range: None,
+            x: 0,
+            y: 0,
+            down: false,
+            pending_move: false,
+        };
+        assert_eq!(
+            input.process_event(event(EV_ABS, ABS_MT_TRACKING_ID, 0)),
+            None
+        );
+        assert_eq!(
+            input.process_event(event(EV_ABS, ABS_MT_POSITION_X, 600)),
+            None
+        );
+        assert_eq!(
+            input.process_event(event(EV_ABS, ABS_MT_POSITION_Y, 800)),
+            None
+        );
+        assert_eq!(
+            input.process_event(event(EV_SYN, 0, 0)),
+            Some(TouchEvent::Move(600, 800))
+        );
+        // Release arrives in a later call, but the press state is retained.
+        assert_eq!(
+            input.process_event(event(EV_ABS, ABS_MT_TRACKING_ID, -1)),
+            Some(TouchEvent::Tap(600, 800))
+        );
+        assert!(!input.down);
+        assert!(!input.pending_move);
     }
 }

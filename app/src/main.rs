@@ -214,7 +214,7 @@ fn run() -> Result<(), String> {
 
     let mut framebuffer = Framebuffer::open(&options.fb_dev)?;
     let (width, height) = framebuffer.dimensions();
-    let input = EvdevInput::open(&options.input_dev, width as i32, height as i32)?;
+    let mut input = EvdevInput::open(&options.input_dev, width as i32, height as i32)?;
     eprintln!(
         "NeoReader {APP_VERSION} standalone: framebuffer {width}x{height}, library {}",
         app.config().library_dir.display()
