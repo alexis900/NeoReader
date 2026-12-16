@@ -246,6 +246,7 @@ fn run() -> Result<(), String> {
             let _ = input.wait_tap()?;
             app.wake();
             app.refresh_diag();
+            app.refresh_wifi();
             if sleep_light_off {
                 let level = app.light_status().level;
                 if let Err(err) = light::set_level(level) {
@@ -301,6 +302,7 @@ fn run() -> Result<(), String> {
                 let autostart_before = app.settings().autostart;
                 app.tap(x, y);
                 app.refresh_diag();
+                app.refresh_wifi();
                 if app.settings().autostart != autostart_before {
                     if let Err(err) = autostart::apply(app.settings().autostart) {
                         eprintln!("warning: autostart: {err}");
@@ -332,6 +334,10 @@ fn run() -> Result<(), String> {
                         &request.key_mgmt,
                     );
                     app.handle_wifi_connect_result(&request.ssid, result);
+                }
+                if let Some(request) = app.take_wifi_forget_request() {
+                    let result = wifi::forget_network(request.netid);
+                    app.handle_wifi_forget_result(&request.ssid, result);
                 }
                 if app.take_exit_request() {
                     return Ok(());

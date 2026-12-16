@@ -66,6 +66,7 @@ impl App {
             wifi_password: String::new(),
             wifi_message: None,
             wifi_connect_request: None,
+            wifi_forget_request: None,
             light_status,
             light_change: None,
             diag,
@@ -212,6 +213,10 @@ impl App {
         self.wifi_connect_request.take()
     }
 
+    pub fn take_wifi_forget_request(&mut self) -> Option<WifiForgetRequest> {
+        self.wifi_forget_request.take()
+    }
+
     pub fn wifi_networks(&self) -> &[WifiNetwork] {
         &self.wifi_networks
     }
@@ -233,6 +238,18 @@ impl App {
             }
             Err(_) => {
                 self.wifi_message = Some(self.tf("error.wifi_connect", &[ssid]));
+            }
+        }
+    }
+
+    pub fn handle_wifi_forget_result(&mut self, ssid: &str, result: Result<(), String>) {
+        match result {
+            Ok(()) => {
+                self.scan_wifi_networks();
+                self.wifi_message = Some(self.tf("settings.wifi_forgotten", &[ssid]));
+            }
+            Err(_) => {
+                self.wifi_message = Some(self.tf("error.wifi_forget", &[ssid]));
             }
         }
     }

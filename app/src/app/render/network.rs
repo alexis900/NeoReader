@@ -211,8 +211,9 @@ impl App {
                             h: 128,
                         };
                         self.draw_frame(bmp, rect, 2, 0);
-                        let ssid =
-                            self.truncate_text(&network.ssid, (content_w - 150) as f32, 30.0, true);
+                        let can_forget = network.known && network.netid.is_some();
+                        let text_width = content_w - if can_forget { 290 } else { 150 };
+                        let ssid = self.truncate_text(&network.ssid, text_width as f32, 30.0, true);
                         self.draw_text(bmp, &ssid, rect.x + 28, rect.y + 48, 30.0, true, 0);
                         let signal = self.tf(
                             "settings.wifi_signal",
@@ -226,20 +227,37 @@ impl App {
                             self.t("settings.wifi_open")
                         };
                         let meta = format!("{signal} · {security}");
-                        let meta = self.truncate_text(&meta, (content_w - 150) as f32, 22.0, false);
+                        let meta = self.truncate_text(&meta, text_width as f32, 22.0, false);
                         self.draw_text(bmp, &meta, rect.x + 28, rect.y + 90, 22.0, false, 0);
-                        icons::draw(
-                            bmp,
-                            Icon::ChevronRight,
-                            rect.x + rect.w - 58,
-                            rect.y + (rect.h - 34) / 2,
-                            34,
-                            0,
-                        );
+                        if !can_forget {
+                            icons::draw(
+                                bmp,
+                                Icon::ChevronRight,
+                                rect.x + rect.w - 58,
+                                rect.y + (rect.h - 34) / 2,
+                                34,
+                                0,
+                            );
+                        }
                         targets.push(HitTarget {
                             rect,
                             action: Action::SelectWifiNetwork(index),
                         });
+                        if can_forget {
+                            let forget_rect = Rect {
+                                x: rect.x + rect.w - 230,
+                                y: rect.y + (rect.h - 64) / 2,
+                                w: 200,
+                                h: 64,
+                            };
+                            self.draw_key(
+                                bmp,
+                                forget_rect,
+                                self.t("settings.wifi_forget"),
+                                Action::ForgetWifiNetwork(index),
+                                targets,
+                            );
+                        }
                     }
                     if total_pages > 1 {
                         let y = 1316;

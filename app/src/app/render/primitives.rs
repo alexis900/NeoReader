@@ -262,7 +262,12 @@ impl App {
         self.draw_text(bitmap, title, MARGIN + 50, baseline, 26.0, true, 0);
     }
 
-    pub(crate) fn draw_battery_indicator(&self, bitmap: &mut Bitmap, right_edge: i32, top: i32) {
+    pub(crate) fn draw_battery_indicator(
+        &self,
+        bitmap: &mut Bitmap,
+        right_edge: i32,
+        top: i32,
+    ) -> i32 {
         let text = match self.diag.battery {
             Some(level) => format!("{level}%"),
             None => "—".to_string(),
@@ -282,6 +287,47 @@ impl App {
             true,
             0,
         );
+        icon_x
+    }
+
+    pub(crate) fn draw_wifi_indicator(
+        &self,
+        bitmap: &mut Bitmap,
+        right_edge: i32,
+        top: i32,
+    ) -> i32 {
+        let (icon, label) = if !self.wifi_status.enabled {
+            (Icon::WifiOff, self.t("home.wifi_airplane").to_string())
+        } else if self.wifi_status.connected {
+            match self
+                .wifi_status
+                .ssid
+                .as_deref()
+                .filter(|ssid| !ssid.is_empty())
+            {
+                Some(ssid) => (Icon::Wifi, self.tf("home.wifi_connected", &[ssid])),
+                None => (Icon::Wifi, self.t("home.wifi").to_string()),
+            }
+        } else {
+            (Icon::Wifi, self.t("home.wifi_disconnected").to_string())
+        };
+        let text_size = 22.0;
+        let label = self.truncate_text(&label, 320.0, text_size, false);
+        let text_width = self.engine.measure_text(&label, text_size, false);
+        let icon_size = 32;
+        let gap = 8;
+        let left = right_edge - icon_size - gap - text_width as i32;
+        icons::draw(bitmap, icon, left, top, icon_size, 0);
+        self.draw_text(
+            bitmap,
+            &label,
+            left + icon_size + gap,
+            top + 26,
+            text_size,
+            false,
+            0,
+        );
+        left
     }
 
     pub(crate) fn draw_light_slider(

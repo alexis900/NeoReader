@@ -82,6 +82,7 @@ impl App {
             | Action::OpenWifiNetworks
             | Action::ScanWifi
             | Action::SelectWifiNetwork(..)
+            | Action::ForgetWifiNetwork(..)
             | Action::WifiPagePrev
             | Action::WifiPageNext
             | Action::BackToWifi
