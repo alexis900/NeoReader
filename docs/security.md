@@ -65,9 +65,10 @@ volver al estado anterior basta restaurar
   que permite a la app levantar o detener un Dropbear sin autenticación
   mientras NeoReader está abierto; es solo para el Kindle de pruebas en red
   local y no se distribuye como función de producción.
-- Las imágenes de EPUB/HTML se decodifican solo desde el propio contenedor o
-  junto al HTML local, nunca por red; se rechazan imágenes de más de 16 MP y se
-  limitan a 1200 px de lado máximo antes de guardarse en memoria.
+- Las imágenes de EPUB/HTML y las portadas EPUB se decodifican solo desde el
+  propio contenedor o junto al HTML local, nunca por red; se rechazan imágenes
+  de más de 16 MP y se limitan a 1200 px de lado máximo antes de guardarse en
+  memoria.
 - Cualquier integración de red futura se diseña y audita aparte.
 - Los logs no deben incluir rutas sensibles, tokens ni datos personales
   innecesarios.

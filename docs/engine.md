@@ -1,10 +1,18 @@
-# Motor de lectura Rust 0.4.0
+# Motor de lectura Rust 0.5.0
 
 `neoreader-engine` es el motor propio de NeoReader: lectura, maquetación,
 paginación y render de páginas en Rust, sin KOReader, crengine, MuPDF ni
-FreeType. La versión 0.4.0 añade sobre 0.3.0 imágenes PNG/JPEG, estilos básicos
-HTML, alineación, justificación, sangría, espaciado de párrafos y familias de
-fuente Sans/Serif/Mono.
+FreeType. La versión 0.5.0 añade sobre 0.4.0 la extracción de portadas EPUB
+para la Biblioteca (EPUB3/EPUB2/respaldo) reutilizando el decodificador de
+imágenes existente.
+
+## Novedades 0.5.0 respecto a 0.4.0
+
+- **Portada EPUB:** `read_book_cover(path)` lee solo `container.xml`, OPF y la
+  imagen de portada; admite `properties="cover-image"` (EPUB3),
+  `<meta name="cover" content="id">` (EPUB2) y respaldo por id/href con
+  `cover`. Devuelve `Option<ImageData>` con los mismos límites de tamaño que
+  las imágenes del libro.
 
 ## Novedades 0.4.0 respecto a 0.3.0
 
@@ -64,7 +72,7 @@ Incluido:
 - Render a bitmap gris de 8 bits y salida PGM.
 - API pública, CLI y pruebas.
 
-Fuera de 0.4.0:
+Fuera de 0.5.0:
 
 - Imágenes, CSS, fuentes incrustadas, ligaduras/shaping completo.
 - Justificación, partición silábica y búsqueda con índices.
@@ -151,11 +159,12 @@ cargo test --workspace
 ```
 
 - Motor: 22 tests unitarios + 6 de integración = 28.
-- Aplicación: 11 tests de flujo (Home con carrusel de portadas → Biblioteca →
+- Aplicación: 12 tests de flujo (Home con carrusel de portadas → Biblioteca →
   Lector → página, TOC, búsqueda con teclado ES/EN, marcadores, progreso,
   subrayados, caché de páginas, política de refresco E-Ink, perfiles y ajustes
-  de tipografía, persistencia y reapertura).
-- Total workspace: 39 tests, clippy `-D warnings` y formato limpios.
+  de tipografía, orden/filtro/rejilla/portadas de Biblioteca, persistencia y
+  reapertura).
+- Total workspace: 40 tests, clippy `-D warnings` y formato limpios.
 - Ebook de ejemplo: 3 entradas TOC, búsqueda "rust", 14 bloques, 299 palabras,
   2 páginas en 1236 × 1648.
 - Verificado en Kindle con KOReader ausente de sus rutas activas; detalle en
@@ -174,8 +183,8 @@ CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_LINKER="$RLD" \
 
 Salidas estáticas:
 
-- `neoreader` (`neoreader-app 0.4.0`) — app autónoma.
-- `neoreader-engine` (`neoreader-engine 0.4.0`) — CLI del motor.
+- `neoreader` (`neoreader-app 0.5.0`) — app autónoma.
+- `neoreader-engine` (`neoreader-engine 0.5.0`) — CLI del motor.
 
 ## Próximos hitos del motor
 

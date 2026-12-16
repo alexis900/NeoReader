@@ -1,25 +1,26 @@
 # NeoReader
 
-- **Estado:** NeoReader autónomo `0.4.0` + motor Rust `0.4.0`; sin KOReader
+- **Estado:** NeoReader autónomo `0.5.0` + motor Rust `0.5.0`; sin KOReader
 - **Objetivo:** aplicación Rust standalone para Kindle, sin complementos ni datos de KOReader
 - **Alcance actual:** Home, Biblioteca, Lector y persistencia propios; motor TXT/HTML/EPUB con TOC, búsqueda, paginación y render E-Ink; sin NeoServer, backend ni sincronización
 
 NeoReader es una aplicación de lectura autónoma para Kindle escrita en Rust.
 No es compatible con KOReader: no usa `UIManager`, widgets Lua, ajustes,
 sidecars, plugins ni el motor de KOReader. Toda la lectura la realiza
-`neoreader-engine 0.4.0` y la interfaz se pinta directamente sobre un bitmap
+`neoreader-engine 0.5.0` y la interfaz se pinta directamente sobre un bitmap
 de 8 bits y el framebuffer del dispositivo.
 
 > El plugin `NeoReader.koplugin` que existió en las fases 0–1 se conserva como
 > código histórico del repositorio, pero no forma parte de la arquitectura
 > objetivo actual.
 
-## Aplicación autónoma 0.4.0
+## Aplicación autónoma 0.5.0
 
-- Crate `app/` (`neoreader-app 0.4.0`), binario estático `neoreader` ARMv7.
+- Crate `app/` (`neoreader-app 0.5.0`), binario estático `neoreader` ARMv7.
 - Pantallas propias: **Home** (con **carrusel de libros y portadas**), **Biblioteca**, **Lector** (con **Índice/TOC**, **búsqueda**, **marcadores**, **subrayados**, **barra de progreso con salto por porcentaje** y ajustes de texto) y **Ajustes** (4 apartados grandes con subapartados, ajustes de texto y **refresco E-Ink Auto/Completo/Parcial**).
 - **Rendimiento:** caché LRU de 8 páginas renderizadas, marcas incrementales de búsqueda/subrayado, escaneo rápido de metadatos EPUB y CLI `neoreader-engine bench`.
 - **EPUB/HTML rico y tipografía:** imágenes PNG/JPEG, cursiva/negrita, citas y alineación; fuentes **Sans/Serif/Mono**, perfiles de lectura, justificación, sangría y espacio entre párrafos.
+- **Biblioteca completa:** orden por título/autor/progreso/fecha, filtro en vivo con teclado, vista lista/rejilla y **portada real del EPUB** (EPUB3/EPUB2) con caché perezosa.
 - **i18n ES/EN** con catálogos JSON en `app/locale/` y cambio de idioma en Ajustes → Sistema.
 - Biblioteca propia: escanea TXT, HTML/XHTML y EPUB sin usar KOReader.
 - Datos propios en `/mnt/us/neoreader/data/`: progreso (`progress.tsv`),
@@ -31,11 +32,12 @@ de 8 bits y el framebuffer del dispositivo.
 - Documentación: [docs/app.md](docs/app.md) y
   [ADR 0003](docs/decisions/0003-aplicacion-autonoma-rust.md).
 
-## Motor de lectura Rust 0.4.0
+## Motor de lectura Rust 0.5.0
 
-- Crate `engine/` (`neoreader-engine 0.4.0`).
+- Crate `engine/` (`neoreader-engine 0.5.0`).
 - Formatos: TXT, HTML/XHTML y EPUB sin DRM.
-- Propio: parser TXT/HTML/EPUB/OPF/spine/NCX, índice TOC, búsqueda
+- Propio: parser TXT/HTML/EPUB/OPF/spine/NCX, extracción de portada EPUB,
+  índice TOC, búsqueda
   insensible a mayúsculas, layout con imágenes/estilos/tipografía, paginación,
   composición de glifos en bitmap de 8 bits, primitivas de UI, resaltado de
   búsqueda/subrayados y salida PGM.
@@ -121,8 +123,8 @@ en GitHub de momento.
 | [Arquitectura de KOReader](docs/architecture.md) | Arranque, directorios, ventanas, widgets, eventos, refresco, plugins, biblioteca y lector |
 | [Opciones de integración](docs/integration-options.md) | Comparativa plugin / app independiente / fork; recomendación |
 | [Frontera de motor](docs/engine-port.md) | Cómo dejar abierta la opción de cambiar de motor |
-| [Motor Rust 0.4.0](docs/engine.md) | Arquitectura, formatos, TOC, búsqueda, layout, render, CLI, verificación y build ARMv7 |
-| [Aplicación autónoma 0.4.0](docs/app.md) | UI Rust propia, pantallas, persistencia, framebuffer/evdev y CLI de pruebas |
+| [Motor Rust 0.5.0](docs/engine.md) | Arquitectura, formatos, TOC, búsqueda, layout, render, CLI, verificación y build ARMv7 |
+| [Aplicación autónoma 0.5.0](docs/app.md) | UI Rust propia, pantallas, persistencia, framebuffer/evdev y CLI de pruebas |
 | [ADR 0001: motor de lectura](docs/decisions/0001-motor-de-lectura.md) | Evaluación histórica anterior a la decisión de motor propio |
 | [ADR 0002: motor Rust](docs/decisions/0002-motor-rust-desde-cero.md) | Decisión de crear el motor propio Rust |
 | [ADR 0003: app autónoma](docs/decisions/0003-aplicacion-autonoma-rust.md) | Decisión de aplicación Rust independiente, sin compatibilidad KOReader |
@@ -132,7 +134,7 @@ en GitHub de momento.
 | [Identidad visual](docs/visual-identity.md) | Tema Neo minimalista, geometría, tipografía e iconografía B/N |
 | [i18n](docs/i18n.md) | Catálogos ES/EN, detección desde KOReader y cómo añadir idiomas |
 | [Riesgos técnicos](docs/risks.md) | Riesgos de versión, parcheo, plugins, memoria, licencia y seguridad |
-| [Roadmap](docs/roadmap.md) | Plan incremental y estado de la v0.4.0 |
+| [Roadmap](docs/roadmap.md) | Plan incremental y estado de la v0.5.0 |
 | [Seguridad](docs/security.md) | Restricciones, hallazgos y cambios de la demo |
 | [Auditoría completa](docs/audits/koreader-2026.07.1.md) | Informe técnico y verificación histórica del plugin |
 | [Verificación 0.2.0 en Kindle](docs/audits/entrega-0.2.0.md) | App autónoma y motor 0.2.0 ejecutados en PaperWhite 5 sin KOReader activo |
@@ -142,11 +144,11 @@ en GitHub de momento.
 ## Estructura del workspace
 
 ```text
-app/                     # neoreader-app 0.4.0 (binario neoreader)
+app/                     # neoreader-app 0.5.0 (binario neoreader)
 ├── src/lib.rs           # UI, biblioteca, persistencia
 ├── src/main.rs          # CLI y bucle framebuffer/evdev
 └── src/platform/        # framebuffer y evdev
-engine/                  # neoreader-engine 0.4.0
+engine/                  # neoreader-engine 0.5.0
 ├── assets/              # Droid Sans + Liberation Serif/Mono y licencias
 ├── examples/            # sample.txt y sample.epub
 ├── src/                 # book, markup, layout, render, error, lib, main
@@ -194,7 +196,7 @@ engine/
 ## Instalación histórica del plugin KOReader (fases 0–1)
 
 Esta sección describe el despliegue histórico del plugin y no aplica a la
-aplicación autónoma 0.4.0.
+aplicación autónoma 0.5.0.
 
 El plugin se copia en `/mnt/us/koreader/plugins/NeoReader.koplugin`. En la demo
 se usa `start_with = "filemanager"` y `simpleui` desactivado en
