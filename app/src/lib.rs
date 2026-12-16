@@ -1,4 +1,4 @@
-//! Standalone NeoReader application UI (v0.7.1).
+//! Standalone NeoReader application UI (v0.8.0).
 //!
 //! Independent from KOReader: own screen state, own library scan, own
 //! persistence, own UI painted with `neoreader-engine` primitives.
@@ -408,13 +408,20 @@ enum Action {
     ToggleBookmark,
     OpenBookmarks,
     CloseBookmarks,
+    OpenNotes,
+    CloseNotes,
+    GotoHighlight(usize),
+    RemoveHighlight(usize),
+    EditHighlightNote(usize),
+    CancelNoteEdit,
+    NotesPagePrev,
+    NotesPageNext,
     GotoBookmark(usize),
     RemoveBookmark(usize),
     BookmarksPagePrev,
     BookmarksPageNext,
     JumpPercent(u32),
     ToggleHighlightMode,
-    ToggleHighlightBlock(usize),
     CycleRefreshMode,
     OpenQuickSettings,
     CloseQuickSettings,
@@ -445,6 +452,21 @@ struct HitTarget {
 pub struct BookmarkPosition {
     pub block_index: usize,
     pub char_index: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TextHighlight {
+    pub block_index: usize,
+    pub char_start: usize,
+    pub char_end: usize,
+    pub note: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct SelectionDrag {
+    block_index: usize,
+    anchor: usize,
+    focus: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -483,7 +505,7 @@ pub struct App {
     entries: Vec<LibraryEntry>,
     progress: HashMap<String, ProgressRecord>,
     bookmarks: HashMap<String, Vec<BookmarkPosition>>,
-    highlights: HashMap<String, Vec<usize>>,
+    highlights: HashMap<String, Vec<TextHighlight>>,
     last_read: Option<PathBuf>,
     reader: Option<ReaderState>,
     library_page: usize,
@@ -509,6 +531,12 @@ pub struct App {
     bookmarks_open: bool,
     bookmarks_page: usize,
     highlight_mode: bool,
+    selection_drag: Option<SelectionDrag>,
+    selection_preview: Option<HighlightRange>,
+    notes_open: bool,
+    notes_page: usize,
+    note_edit_index: Option<usize>,
+    note_buffer: String,
     quick_open: bool,
     keyboard_shift: bool,
     keyboard_symbols: bool,
@@ -534,6 +562,7 @@ const PAGE_CACHE_CAPACITY: usize = 8;
 const AUTO_FULL_REFRESH_EVERY: u32 = 8;
 const TOC_PER_PAGE: usize = 7;
 const BOOKMARKS_PER_PAGE: usize = 7;
+const NOTES_PER_PAGE: usize = 5;
 
 impl App {
     pub fn new(mut config: AppConfig) -> Result<Self, String> {
@@ -606,6 +635,12 @@ impl App {
             bookmarks_open: false,
             bookmarks_page: 0,
             highlight_mode: false,
+            selection_drag: None,
+            selection_preview: None,
+            notes_open: false,
+            notes_page: 0,
+            note_edit_index: None,
+            note_buffer: String::new(),
             quick_open: false,
             keyboard_shift: false,
             keyboard_symbols: false,
@@ -687,7 +722,7 @@ impl App {
             .unwrap_or(&[])
     }
 
-    pub fn highlights_for(&self, path: &Path) -> &[usize] {
+    pub fn highlights_for(&self, path: &Path) -> &[TextHighlight] {
         self.highlights
             .get(&path.to_string_lossy().to_string())
             .map(Vec::as_slice)
@@ -849,6 +884,12 @@ impl App {
         self.bookmarks_open = false;
         self.bookmarks_page = 0;
         self.highlight_mode = false;
+        self.selection_drag = None;
+        self.selection_preview = None;
+        self.notes_open = false;
+        self.notes_page = 0;
+        self.note_edit_index = None;
+        self.note_buffer.clear();
         self.quick_open = false;
         self.library_filter_open = false;
         self.message = None;
@@ -997,6 +1038,151 @@ impl App {
         self.bookmarks
             .get(&key)
             .is_some_and(|list| list.contains(&position))
+    }
+
+    fn highlight_text(&self, highlight: &TextHighlight) -> String {
+        let Some(reader) = self.reader.as_ref() else {
+            return String::new();
+        };
+        let Some(block) = reader.book.blocks.get(highlight.block_index) else {
+            return String::new();
+        };
+        let chars: Vec<char> = block.text.chars().collect();
+        let start = highlight.char_start.min(chars.len());
+        let end = highlight.char_end.min(chars.len()).max(start);
+        let mut text: String = chars[start..end].iter().collect();
+        text = text.replace('\n', " ");
+        text.trim().to_string()
+    }
+
+    fn notes_total_pages(&self) -> usize {
+        self.reader
+            .as_ref()
+            .map(|reader| {
+                let key = reader.path.to_string_lossy().to_string();
+                self.highlights
+                    .get(&key)
+                    .map(|list| list.len().div_ceil(NOTES_PER_PAGE).max(1))
+                    .unwrap_or(1)
+            })
+            .unwrap_or(1)
+    }
+
+    fn text_cursor_at(&self, x: i32, y: i32) -> Option<(usize, usize)> {
+        let reader = self.reader.as_ref()?;
+        let page = reader.document.pages.get(reader.page.saturating_sub(1))?;
+        let config = &reader.document.config;
+        let local_y = y as f32 - config.margin_top;
+        let mut best_line = None;
+        let mut best_distance = f32::MAX;
+        for line in &page.lines {
+            if line.glyphs.is_empty() || line.block_index >= reader.book.blocks.len() {
+                continue;
+            }
+            let distance = (local_y - line.baseline).abs();
+            if distance <= line.font_size * 0.95 && distance < best_distance {
+                best_distance = distance;
+                best_line = Some(line);
+            }
+        }
+        let line = best_line?;
+        let local_x = x as f32 - config.margin_left;
+        if local_x < -20.0 || local_x > config.content_width() + 20.0 {
+            return None;
+        }
+        let mut boundary = line.glyphs[0].source_index;
+        for (index, glyph) in line.glyphs.iter().enumerate() {
+            let approx = line.font_size * 0.55;
+            let width = match line.glyphs.get(index + 1) {
+                Some(next) if next.x - glyph.x < line.font_size * 1.3 && next.x > glyph.x => {
+                    next.x - glyph.x
+                }
+                _ => approx,
+            };
+            if local_x < glyph.x - 1.0 || local_x < glyph.x + width * 0.5 {
+                boundary = glyph.source_index;
+                break;
+            }
+            boundary = glyph.source_index + 1;
+            if local_x <= glyph.x + width + 1.0 {
+                break;
+            }
+        }
+        Some((line.block_index, boundary))
+    }
+
+    fn snapped_range(
+        &self,
+        block_index: usize,
+        anchor: usize,
+        focus: usize,
+    ) -> Option<HighlightRange> {
+        let reader = self.reader.as_ref()?;
+        let text = &reader.book.blocks.get(block_index)?.text;
+        let chars: Vec<char> = text.chars().collect();
+        if chars.is_empty() {
+            return None;
+        }
+        let (mut start, mut end) = if anchor <= focus {
+            (anchor.min(chars.len()), focus.min(chars.len()))
+        } else {
+            (focus.min(chars.len()), anchor.min(chars.len()))
+        };
+        if start == end {
+            if start < chars.len() {
+                end = start + 1;
+            } else if start > 0 {
+                start -= 1;
+            } else {
+                return None;
+            }
+        }
+        while start < end && chars[start].is_whitespace() {
+            start += 1;
+        }
+        while end > start && chars[end - 1].is_whitespace() {
+            end -= 1;
+        }
+        if start >= end {
+            return None;
+        }
+        while start > 0 && !chars[start - 1].is_whitespace() {
+            start -= 1;
+        }
+        while end < chars.len() && !chars[end].is_whitespace() {
+            end += 1;
+        }
+        Some(HighlightRange {
+            block_index,
+            char_start: start,
+            char_end: end,
+        })
+    }
+
+    fn current_selection_range(&self) -> Option<HighlightRange> {
+        let drag = self.selection_drag?;
+        self.snapped_range(drag.block_index, drag.anchor, drag.focus)
+    }
+
+    fn add_text_highlight(&mut self, range: HighlightRange) -> bool {
+        let Some(reader) = self.reader.as_ref() else {
+            return false;
+        };
+        let key = reader.path.to_string_lossy().to_string();
+        let list = self.highlights.entry(key).or_default();
+        let highlight = TextHighlight {
+            block_index: range.block_index,
+            char_start: range.char_start,
+            char_end: range.char_end,
+            note: String::new(),
+        };
+        if list.contains(&highlight) {
+            return false;
+        }
+        list.push(highlight);
+        list.sort_by_key(|item| (item.block_index, item.char_start, item.char_end));
+        let _ = self.save_highlights();
+        true
     }
 
     fn cover_for(&mut self, path: &Path) -> Option<Rc<ImageData>> {
@@ -1207,10 +1393,13 @@ impl App {
         let mut out = String::new();
         for (path, list) in entries {
             let mut sorted = list.clone();
-            sorted.sort();
-            sorted.dedup();
-            for block in sorted {
-                out.push_str(&format!("{}\t{}\n", path, block));
+            sorted.sort_by_key(|h| (h.block_index, h.char_start, h.char_end));
+            for highlight in sorted {
+                let note = highlight.note.replace(['\t', '\n', '\r'], " ");
+                out.push_str(&format!(
+                    "{}\t{}\t{}\t{}\t{}\n",
+                    path, highlight.block_index, highlight.char_start, highlight.char_end, note
+                ));
             }
         }
         fs::write(self.config.data_dir.join("highlights.tsv"), out)
@@ -1269,6 +1458,20 @@ impl App {
 
     /// Handle a tap in screen coordinates. Returns true if the UI changed.
     pub fn tap(&mut self, x: i32, y: i32) -> bool {
+        if self.highlight_mode && self.reader.is_some() {
+            if let Some(range) = self.current_selection_range() {
+                self.selection_drag = None;
+                self.selection_preview = None;
+                return self.add_text_highlight(range);
+            }
+            if let Some((block_index, cursor)) = self.text_cursor_at(x, y) {
+                if let Some(range) = self.snapped_range(block_index, cursor, cursor) {
+                    self.selection_drag = None;
+                    self.selection_preview = None;
+                    return self.add_text_highlight(range);
+                }
+            }
+        }
         let Some(target) = self
             .hit_targets
             .iter()
@@ -1523,7 +1726,11 @@ impl App {
                     self.keyboard_symbols = false;
                     self.toc_open = false;
                     self.bookmarks_open = false;
+                    self.notes_open = false;
+                    self.note_edit_index = None;
                     self.highlight_mode = false;
+                    self.selection_drag = None;
+                    self.selection_preview = None;
                     self.search_highlight = None;
                     true
                 } else {
@@ -1539,7 +1746,13 @@ impl App {
                 }
             }
             Action::SearchKey(ch) => {
-                if self.library_filter_open {
+                if self.note_edit_index.is_some() {
+                    if self.note_buffer.chars().count() >= 240 {
+                        return false;
+                    }
+                    self.note_buffer.push(ch);
+                    true
+                } else if self.library_filter_open {
                     if self.library_filter.chars().count() >= 28 {
                         return false;
                     }
@@ -1555,7 +1768,9 @@ impl App {
                 }
             }
             Action::SearchBackspace => {
-                if self.library_filter_open {
+                if self.note_edit_index.is_some() {
+                    self.note_buffer.pop().is_some()
+                } else if self.library_filter_open {
                     let changed = self.library_filter.pop().is_some();
                     if changed {
                         self.library_page = 0;
@@ -1566,7 +1781,13 @@ impl App {
                 }
             }
             Action::SearchClear => {
-                if self.library_filter_open {
+                if self.note_edit_index.is_some() {
+                    if self.note_buffer.is_empty() {
+                        return false;
+                    }
+                    self.note_buffer.clear();
+                    true
+                } else if self.library_filter_open {
                     if self.library_filter.is_empty() {
                         return false;
                     }
@@ -1598,6 +1819,19 @@ impl App {
                 true
             }
             Action::SearchSubmit => {
+                if let Some(index) = self.note_edit_index.take() {
+                    if let Some(reader) = self.reader.as_ref() {
+                        let key = reader.path.to_string_lossy().to_string();
+                        if let Some(list) = self.highlights.get_mut(&key) {
+                            if let Some(highlight) = list.get_mut(index) {
+                                highlight.note = self.note_buffer.trim().to_string();
+                            }
+                        }
+                        let _ = self.save_highlights();
+                    }
+                    self.note_buffer.clear();
+                    return true;
+                }
                 if self.library_filter_open {
                     self.library_filter_open = false;
                     self.library_page = 0;
@@ -1692,7 +1926,12 @@ impl App {
                     self.bookmarks_page = 0;
                     self.toc_open = false;
                     self.search_open = false;
+                    self.notes_open = false;
+                    self.note_edit_index = None;
+                    self.quick_open = false;
                     self.highlight_mode = false;
+                    self.selection_drag = None;
+                    self.selection_preview = None;
                     self.search_highlight = None;
                     true
                 } else {
@@ -1780,6 +2019,136 @@ impl App {
                 self.bookmarks_page += 1;
                 true
             }
+            Action::OpenNotes => {
+                if self.reader.is_some() {
+                    self.notes_open = true;
+                    self.notes_page = 0;
+                    self.note_edit_index = None;
+                    self.note_buffer.clear();
+                    self.toc_open = false;
+                    self.search_open = false;
+                    self.bookmarks_open = false;
+                    self.quick_open = false;
+                    self.highlight_mode = false;
+                    self.selection_drag = None;
+                    self.selection_preview = None;
+                    self.search_highlight = None;
+                    true
+                } else {
+                    false
+                }
+            }
+            Action::CloseNotes => {
+                if self.notes_open {
+                    self.notes_open = false;
+                    self.notes_page = 0;
+                    self.note_edit_index = None;
+                    self.note_buffer.clear();
+                    true
+                } else {
+                    false
+                }
+            }
+            Action::GotoHighlight(index) => {
+                let Some(reader) = self.reader.as_ref() else {
+                    return false;
+                };
+                let key = reader.path.to_string_lossy().to_string();
+                let Some(highlight) = self
+                    .highlights
+                    .get(&key)
+                    .and_then(|list| list.get(index))
+                    .cloned()
+                else {
+                    return false;
+                };
+                let total = reader.document.page_count();
+                let page = reader
+                    .document
+                    .page_for_position(highlight.block_index, highlight.char_start)
+                    .clamp(1, total);
+                let Some(reader) = self.reader.as_mut() else {
+                    return false;
+                };
+                reader.page = page;
+                self.progress.insert(
+                    key,
+                    ProgressRecord {
+                        page,
+                        total_pages: total,
+                    },
+                );
+                self.search_highlight = Some(SearchHighlight {
+                    block_index: highlight.block_index,
+                    char_start: highlight.char_start,
+                    char_end: highlight.char_end,
+                });
+                self.notes_open = false;
+                self.notes_page = 0;
+                self.highlight_mode = false;
+                let _ = self.save_state();
+                true
+            }
+            Action::RemoveHighlight(index) => {
+                let Some(reader) = self.reader.as_ref() else {
+                    return false;
+                };
+                let key = reader.path.to_string_lossy().to_string();
+                let Some(list) = self.highlights.get_mut(&key) else {
+                    return false;
+                };
+                if index >= list.len() {
+                    return false;
+                }
+                list.remove(index);
+                if list.is_empty() {
+                    self.highlights.remove(&key);
+                }
+                let total = self.notes_total_pages();
+                if self.notes_page >= total {
+                    self.notes_page = total.saturating_sub(1);
+                }
+                let _ = self.save_highlights();
+                true
+            }
+            Action::EditHighlightNote(index) => {
+                let Some(reader) = self.reader.as_ref() else {
+                    return false;
+                };
+                let key = reader.path.to_string_lossy().to_string();
+                let Some(highlight) = self.highlights.get(&key).and_then(|list| list.get(index))
+                else {
+                    return false;
+                };
+                self.note_buffer = highlight.note.clone();
+                self.note_edit_index = Some(index);
+                self.keyboard_shift = false;
+                self.keyboard_symbols = false;
+                true
+            }
+            Action::CancelNoteEdit => {
+                if self.note_edit_index.take().is_some() {
+                    self.note_buffer.clear();
+                    true
+                } else {
+                    false
+                }
+            }
+            Action::NotesPagePrev => {
+                if self.notes_page == 0 {
+                    return false;
+                }
+                self.notes_page -= 1;
+                true
+            }
+            Action::NotesPageNext => {
+                let total = self.notes_total_pages();
+                if self.notes_page + 1 >= total {
+                    return false;
+                }
+                self.notes_page += 1;
+                true
+            }
             Action::JumpPercent(percent) => {
                 let Some(reader) = self.reader.as_ref() else {
                     return false;
@@ -1798,30 +2167,17 @@ impl App {
                     return false;
                 }
                 self.highlight_mode = !self.highlight_mode;
+                self.selection_drag = None;
+                self.selection_preview = None;
                 if self.highlight_mode {
                     self.toc_open = false;
                     self.search_open = false;
                     self.bookmarks_open = false;
+                    self.notes_open = false;
+                    self.note_edit_index = None;
+                    self.quick_open = false;
                     self.search_highlight = None;
                 }
-                true
-            }
-            Action::ToggleHighlightBlock(block_index) => {
-                let Some(reader) = self.reader.as_ref() else {
-                    return false;
-                };
-                if block_index >= reader.book.blocks.len() {
-                    return false;
-                }
-                let key = reader.path.to_string_lossy().to_string();
-                let list = self.highlights.entry(key).or_default();
-                if let Some(index) = list.iter().position(|block| *block == block_index) {
-                    list.remove(index);
-                } else {
-                    list.push(block_index);
-                    list.sort();
-                }
-                let _ = self.save_highlights();
                 true
             }
             Action::OpenQuickSettings => {
@@ -1830,7 +2186,11 @@ impl App {
                     self.toc_open = false;
                     self.search_open = false;
                     self.bookmarks_open = false;
+                    self.notes_open = false;
+                    self.note_edit_index = None;
                     self.highlight_mode = false;
+                    self.selection_drag = None;
+                    self.selection_preview = None;
                     self.search_highlight = None;
                     true
                 } else {
@@ -1978,7 +2338,7 @@ impl App {
         }
     }
 
-    /// Update an active slider while a finger is dragged across it.
+    /// Update an active slider or text selection while a finger is dragged.
     pub fn drag(&mut self, x: i32, y: i32) -> bool {
         let is_slider = self
             .hit_targets
@@ -1986,10 +2346,30 @@ impl App {
             .rev()
             .find(|target| target.rect.contains(x, y))
             .is_some_and(|target| matches!(target.action, Action::SetLightLevel(_)));
-        if !is_slider {
+        if is_slider {
+            return self.tap(x, y);
+        }
+        if !self.highlight_mode {
             return false;
         }
-        self.tap(x, y)
+        let Some((block_index, cursor)) = self.text_cursor_at(x, y) else {
+            return false;
+        };
+        if let Some(drag) = self.selection_drag.as_mut() {
+            if drag.block_index != block_index || drag.focus == cursor {
+                return false;
+            }
+            drag.focus = cursor;
+        } else {
+            self.selection_drag = Some(SelectionDrag {
+                block_index,
+                anchor: cursor,
+                focus: cursor,
+            });
+        }
+        self.selection_preview = self.current_selection_range();
+        self.partial_next = true;
+        true
     }
 
     pub fn render(&mut self) -> Bitmap {
@@ -2010,6 +2390,10 @@ impl App {
             Screen::Reader => {
                 if self.quick_open {
                     self.render_quick_settings(&mut targets)
+                } else if self.note_edit_index.is_some() {
+                    self.render_note_editor(&mut targets)
+                } else if self.notes_open {
+                    self.render_notes(&mut targets)
                 } else if self.search_open {
                     self.render_search(&mut targets)
                 } else if self.toc_open {
@@ -3446,21 +3830,23 @@ impl App {
         };
         let key = reader.path.to_string_lossy().to_string();
         let page_number = reader.page;
-        let search_highlight = self.search_highlight.map(|highlight| HighlightRange {
-            block_index: highlight.block_index,
-            char_start: highlight.char_start,
-            char_end: highlight.char_end,
+        let search_highlight = self.selection_preview.or_else(|| {
+            self.search_highlight.map(|highlight| HighlightRange {
+                block_index: highlight.block_index,
+                char_start: highlight.char_start,
+                char_end: highlight.char_end,
+            })
         });
         let book_highlights: Vec<HighlightRange> = self
             .highlights
             .get(&key)
-            .map(|blocks| {
-                blocks
+            .map(|items| {
+                items
                     .iter()
-                    .map(|&block_index| HighlightRange {
-                        block_index,
-                        char_start: 0,
-                        char_end: usize::MAX,
+                    .map(|highlight| HighlightRange {
+                        block_index: highlight.block_index,
+                        char_start: highlight.char_start,
+                        char_end: highlight.char_end,
                     })
                     .collect()
             })
@@ -3595,47 +3981,16 @@ impl App {
             action: right_action,
         });
 
-        if self.highlight_mode {
-            let page = &reader.document.pages[reader.page.saturating_sub(1)];
-            let config = &reader.document.config;
-            let mut blocks: Vec<(usize, i32, i32)> = Vec::new();
-            for line in &page.lines {
-                let top =
-                    (config.margin_top + line.baseline - line.font_size * 0.95).floor() as i32;
-                let bottom =
-                    (config.margin_top + line.baseline + line.font_size * 0.28).ceil() as i32;
-                if let Some(last) = blocks.last_mut() {
-                    if last.0 == line.block_index {
-                        last.2 = bottom;
-                        continue;
-                    }
-                }
-                blocks.push((line.block_index, top, bottom));
-            }
-            let left = (config.margin_left - 10.0).max(0.0) as i32;
-            let width = (config.content_width() + 20.0).min(PAGE_W as f32) as i32;
-            for (block_index, top, bottom) in blocks {
-                targets.push(HitTarget {
-                    rect: Rect {
-                        x: left,
-                        y: top.max(top_bar_h),
-                        w: width,
-                        h: (bottom - top.max(top_bar_h)).max(1),
-                    },
-                    action: Action::ToggleHighlightBlock(block_index),
-                });
-            }
-        }
-
         let total = reader.document.page_count();
         let percent = crate::percent(reader.page, total);
         let bar_top = 1554;
         bmp.fill_rect(MARGIN, bar_top, (PAGE_W - 2 * MARGIN) as u32, 2, 0);
         let bookmarks_count = self.bookmarks.get(&key).map(Vec::len).unwrap_or(0);
+        let notes_count = self.highlights.get(&key).map(Vec::len).unwrap_or(0);
         let bookmarks_rect = Rect {
-            x: 608,
+            x: 488,
             y: 1564,
-            w: 260,
+            w: 220,
             h: 66,
         };
         let bookmarks_label = self.tf("reader.bookmarks_count", &[&bookmarks_count.to_string()]);
@@ -3647,9 +4002,9 @@ impl App {
             targets,
         );
         let highlight_rect = Rect {
-            x: 884,
+            x: 722,
             y: 1564,
-            w: 280,
+            w: 190,
             h: 66,
         };
         self.draw_choice_button(
@@ -3660,9 +4015,23 @@ impl App {
             Action::ToggleHighlightMode,
             targets,
         );
+        let notes_rect = Rect {
+            x: 926,
+            y: 1564,
+            w: 238,
+            h: 66,
+        };
+        let notes_label = self.tf("reader.notes_count", &[&notes_count.to_string()]);
+        self.draw_button(
+            &mut bmp,
+            notes_rect,
+            &notes_label,
+            Action::OpenNotes,
+            targets,
+        );
         if self.highlight_mode {
-            let hint = self.truncate_text(self.t("reader.highlight_hint"), 520.0, 22.0, false);
-            self.draw_text(&mut bmp, &hint, MARGIN, 1608, 22.0, false, 0);
+            let hint = self.truncate_text(self.t("reader.highlight_hint"), 400.0, 20.0, false);
+            self.draw_text(&mut bmp, &hint, MARGIN, 1608, 20.0, false, 0);
         } else {
             let label = self.tf(
                 "reader.progress",
@@ -3675,7 +4044,7 @@ impl App {
             self.draw_text(&mut bmp, &label, MARGIN, 1584, 22.0, true, 0);
             let track_x = MARGIN;
             let track_y = 1596;
-            let track_w = 520;
+            let track_w = 400;
             let track_h = 24;
             self.draw_frame(
                 &mut bmp,
@@ -4233,6 +4602,265 @@ impl App {
             let pager = format!("{} / {}", page + 1, total_pages);
             self.draw_text(&mut bmp, &pager, MARGIN, PAGE_H - 58, 22.0, false, 0);
         }
+        bmp
+    }
+
+    fn render_notes(&self, targets: &mut Vec<HitTarget>) -> Bitmap {
+        let mut bmp = Bitmap::new(PAGE_W as u32, PAGE_H as u32, 255);
+        let content_w = PAGE_W - 2 * MARGIN;
+        let Some(reader) = self.reader.as_ref() else {
+            return bmp;
+        };
+        let key = reader.path.to_string_lossy().to_string();
+        let back_rect = Rect {
+            x: MARGIN,
+            y: 24,
+            w: 260,
+            h: 56,
+        };
+        self.draw_icon_button(
+            &mut bmp,
+            back_rect,
+            self.t("common.back"),
+            Icon::ChevronLeft,
+            Action::CloseNotes,
+            targets,
+        );
+        self.draw_text(&mut bmp, self.t("notes.title"), MARGIN, 148, 46.0, true, 0);
+        let subtitle = self.truncate_text(
+            &reader.book.metadata.title,
+            (content_w - 180) as f32,
+            24.0,
+            false,
+        );
+        self.draw_text(&mut bmp, &subtitle, MARGIN, 192, 24.0, false, 0);
+        bmp.fill_rect(MARGIN, 216, content_w as u32, 2, 0);
+        self.draw_battery_indicator(&mut bmp, PAGE_W - MARGIN, 44);
+
+        let highlights = self.highlights.get(&key).map(Vec::as_slice).unwrap_or(&[]);
+        if highlights.is_empty() {
+            self.draw_text(
+                &mut bmp,
+                self.t("reader.notes_empty"),
+                MARGIN,
+                300,
+                28.0,
+                false,
+                0,
+            );
+            return bmp;
+        }
+        let total_pages = highlights.len().div_ceil(NOTES_PER_PAGE).max(1);
+        let page = self.notes_page.min(total_pages - 1);
+        let start = page * NOTES_PER_PAGE;
+        let row_h = 206;
+        let row_start_y = 248;
+        for (row, index) in (start..highlights.len().min(start + NOTES_PER_PAGE)).enumerate() {
+            let highlight = &highlights[index];
+            let rect = Rect {
+                x: MARGIN,
+                y: row_start_y + row as i32 * row_h,
+                w: content_w,
+                h: 188,
+            };
+            self.draw_frame(&mut bmp, rect, 2, 0);
+            let text_w = (content_w - 370) as f32;
+            let selected = self.highlight_text(highlight);
+            let selected = self.truncate_text(&selected, text_w, 26.0, true);
+            self.draw_text(&mut bmp, &selected, rect.x + 28, rect.y + 44, 26.0, true, 0);
+            let note_text = if highlight.note.trim().is_empty() {
+                self.t("notes.no_note").to_string()
+            } else {
+                highlight.note.clone()
+            };
+            let note_text = self.truncate_text(&note_text, text_w, 22.0, false);
+            self.draw_text(
+                &mut bmp,
+                &note_text,
+                rect.x + 28,
+                rect.y + 84,
+                22.0,
+                false,
+                0,
+            );
+            let target_page = reader
+                .document
+                .page_for_position(highlight.block_index, highlight.char_start);
+            let page_label = self.tf("reader.toc_page_label", &[&target_page.to_string()]);
+            self.draw_text(
+                &mut bmp,
+                &page_label,
+                rect.x + 28,
+                rect.y + 124,
+                22.0,
+                false,
+                0,
+            );
+            targets.push(HitTarget {
+                rect,
+                action: Action::GotoHighlight(index),
+            });
+            let note_rect = Rect {
+                x: rect.x + rect.w - 156,
+                y: rect.y + 22,
+                w: 136,
+                h: 68,
+            };
+            self.draw_button(
+                &mut bmp,
+                note_rect,
+                self.t("notes.edit"),
+                Action::EditHighlightNote(index),
+                targets,
+            );
+            let remove_rect = Rect {
+                x: rect.x + rect.w - 156,
+                y: rect.y + 102,
+                w: 136,
+                h: 68,
+            };
+            self.draw_button(
+                &mut bmp,
+                remove_rect,
+                self.t("common.remove"),
+                Action::RemoveHighlight(index),
+                targets,
+            );
+        }
+        if total_pages > 1 {
+            let y = PAGE_H - 190;
+            let prev_rect = Rect {
+                x: MARGIN,
+                y,
+                w: 250,
+                h: 72,
+            };
+            let next_rect = Rect {
+                x: PAGE_W - MARGIN - 250,
+                y,
+                w: 250,
+                h: 72,
+            };
+            if page > 0 {
+                self.draw_button(
+                    &mut bmp,
+                    prev_rect,
+                    self.t("library.previous"),
+                    Action::NotesPagePrev,
+                    targets,
+                );
+            }
+            if page + 1 < total_pages {
+                self.draw_button(
+                    &mut bmp,
+                    next_rect,
+                    self.t("library.next"),
+                    Action::NotesPageNext,
+                    targets,
+                );
+            }
+            let pager = format!("{} / {}", page + 1, total_pages);
+            self.draw_text(&mut bmp, &pager, MARGIN, PAGE_H - 58, 22.0, false, 0);
+        }
+        bmp
+    }
+
+    fn render_note_editor(&self, targets: &mut Vec<HitTarget>) -> Bitmap {
+        let mut bmp = Bitmap::new(PAGE_W as u32, PAGE_H as u32, 255);
+        let content_w = PAGE_W - 2 * MARGIN;
+        let Some(reader) = self.reader.as_ref() else {
+            return bmp;
+        };
+        let key = reader.path.to_string_lossy().to_string();
+        let Some(index) = self.note_edit_index else {
+            return bmp;
+        };
+        let Some(highlight) = self.highlights.get(&key).and_then(|list| list.get(index)) else {
+            return bmp;
+        };
+        let back_rect = Rect {
+            x: MARGIN,
+            y: 24,
+            w: 260,
+            h: 56,
+        };
+        self.draw_icon_button(
+            &mut bmp,
+            back_rect,
+            self.t("common.back"),
+            Icon::ChevronLeft,
+            Action::CancelNoteEdit,
+            targets,
+        );
+        self.draw_battery_indicator(&mut bmp, PAGE_W - MARGIN, 44);
+        self.draw_text(
+            &mut bmp,
+            self.t("notes.edit_title"),
+            MARGIN,
+            140,
+            44.0,
+            true,
+            0,
+        );
+        let card = Rect {
+            x: MARGIN,
+            y: 176,
+            w: content_w,
+            h: 156,
+        };
+        self.draw_frame(&mut bmp, card, 2, 0);
+        let selected = self.highlight_text(highlight);
+        let lines = self.wrap_text_lines(&selected, (content_w - 48) as f32, 24.0, false, 2);
+        for (line_index, line) in lines.iter().enumerate() {
+            self.draw_text(
+                &mut bmp,
+                line,
+                card.x + 24,
+                card.y + 44 + line_index as i32 * 34,
+                24.0,
+                false,
+                0,
+            );
+        }
+        let input = Rect {
+            x: MARGIN,
+            y: 356,
+            w: content_w,
+            h: 130,
+        };
+        self.draw_frame(&mut bmp, input, 2, 0);
+        let clear_rect = Rect {
+            x: input.x + input.w - 156,
+            y: input.y + 32,
+            w: 140,
+            h: 66,
+        };
+        self.draw_key(
+            &mut bmp,
+            clear_rect,
+            self.t("search.clear"),
+            Action::SearchClear,
+            targets,
+        );
+        let input_max = (clear_rect.x - 16 - (input.x + 24)) as f32;
+        if self.note_buffer.is_empty() {
+            let placeholder =
+                self.truncate_text(self.t("notes.note_placeholder"), input_max, 28.0, false);
+            self.draw_text(
+                &mut bmp,
+                &placeholder,
+                input.x + 24,
+                input.y + 78,
+                28.0,
+                false,
+                0,
+            );
+        } else {
+            let note = self.truncate_text(&self.note_buffer, input_max, 32.0, true);
+            self.draw_text(&mut bmp, &note, input.x + 24, input.y + 80, 32.0, true, 0);
+        }
+        let save_label = self.t("notes.save");
+        self.draw_keyboard(&mut bmp, targets, save_label);
         bmp
     }
 
@@ -5687,24 +6315,45 @@ fn load_bookmarks(data_dir: &Path) -> HashMap<String, Vec<BookmarkPosition>> {
     bookmarks
 }
 
-fn load_highlights(data_dir: &Path) -> HashMap<String, Vec<usize>> {
-    let mut highlights: HashMap<String, Vec<usize>> = HashMap::new();
+fn load_highlights(data_dir: &Path) -> HashMap<String, Vec<TextHighlight>> {
+    let mut highlights: HashMap<String, Vec<TextHighlight>> = HashMap::new();
     if let Ok(text) = fs::read_to_string(data_dir.join("highlights.tsv")) {
         for line in text.lines() {
-            let mut parts = line.split('\t');
-            let (Some(path), Some(block)) = (parts.next(), parts.next()) else {
+            let parts: Vec<&str> = line.splitn(5, '\t').collect();
+            if parts.len() < 2 {
+                continue;
+            }
+            let path = parts[0].to_string();
+            let Ok(block_index) = parts[1].parse::<usize>() else {
                 continue;
             };
-            if let Ok(block_index) = block.parse::<usize>() {
-                let list = highlights.entry(path.to_string()).or_default();
-                if !list.contains(&block_index) {
-                    list.push(block_index);
-                }
+            let (char_start, char_end, note) = if parts.len() >= 4 {
+                (
+                    parts[2].parse::<usize>().unwrap_or(0),
+                    parts[3].parse::<usize>().unwrap_or(usize::MAX),
+                    parts.get(4).copied().unwrap_or("").to_string(),
+                )
+            } else {
+                // Legacy 0.5–0.7 format: path<TAB>block (whole paragraph).
+                (0, usize::MAX, String::new())
+            };
+            if char_end <= char_start {
+                continue;
+            }
+            let list = highlights.entry(path).or_default();
+            let highlight = TextHighlight {
+                block_index,
+                char_start,
+                char_end,
+                note: note.trim_end_matches(['\r', '\n']).to_string(),
+            };
+            if !list.contains(&highlight) {
+                list.push(highlight);
             }
         }
     }
     for list in highlights.values_mut() {
-        list.sort();
+        list.sort_by_key(|h| (h.block_index, h.char_start, h.char_end));
         list.dedup();
     }
     highlights
@@ -6354,14 +7003,14 @@ mod tests {
         assert!(app.tap(869, 44)); // bookmark page 1
         assert!(app.current_page_is_bookmarked());
         assert_eq!(app.bookmarks_for(&path).len(), 1);
-        assert!(app.tap(580, 1608)); // progress bar -> 100% -> page 2
+        assert!(app.tap(462, 1608)); // progress bar -> 100% -> page 2
         assert_eq!(app.reader_state().unwrap().page, 2);
         let _ = app.render();
         assert!(!app.current_page_is_bookmarked());
         assert!(app.tap(869, 44)); // bookmark page 2
         assert_eq!(app.bookmarks_for(&path).len(), 2);
         let _ = app.render();
-        assert!(app.tap(738, 1600)); // open bookmark list
+        assert!(app.tap(598, 1600)); // open bookmark list
         assert!(app.bookmarks_open());
         let list = app.render();
         assert!(list.ink_ratio() > 0.001);
@@ -6369,7 +7018,7 @@ mod tests {
         assert!(!app.bookmarks_open());
         assert_eq!(app.reader_state().unwrap().page, 1);
         let _ = app.render();
-        assert!(app.tap(738, 1600));
+        assert!(app.tap(598, 1600));
         let _ = app.render();
         assert!(app.tap(1063, 306)); // remove first bookmark
         assert_eq!(app.bookmarks_for(&path).len(), 1);
@@ -6378,13 +7027,25 @@ mod tests {
         assert!(!app.bookmarks_open());
         let _ = app.render();
         let before_highlight = app.render();
-        assert!(app.tap(1024, 1600)); // highlight mode on
+        assert!(app.tap(817, 1600)); // highlight mode on
         assert!(app.highlight_mode());
         let _ = app.render();
-        assert!(app.tap(600, 300)); // mark paragraph under tap
+        let reader = app.reader_state().unwrap();
+        let config = &reader.document.config;
+        let line = &reader.document.pages[0].lines[2];
+        let tap_x = (config.margin_left + line.glyphs[0].x + 8.0) as i32;
+        let tap_y = (config.margin_top + line.baseline - 8.0) as i32;
+        assert!(app.tap(tap_x, tap_y)); // select word under tap
         assert_eq!(app.highlights_for(&path).len(), 1);
+        let highlight = app.highlights_for(&path)[0].clone();
+        assert!(highlight.char_end > highlight.char_start);
+        let block_chars = app.reader_state().unwrap().book.blocks[highlight.block_index]
+            .text
+            .chars()
+            .count();
+        assert!(highlight.char_end - highlight.char_start < block_chars);
         let _ = app.render();
-        assert!(app.tap(1024, 1600)); // highlight mode off
+        assert!(app.tap(817, 1600)); // highlight mode off
         assert!(!app.highlight_mode());
         let after_highlight = app.render();
         assert_ne!(before_highlight.pixels, after_highlight.pixels);
@@ -6588,6 +7249,110 @@ mod tests {
         assert!(saved.contains("refresh_mode\tfull"));
         assert!(saved.contains("font_size\t46.0"));
         assert!(saved.contains("reading_profile\tcustom"));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn reader_free_selection_notes_and_list() {
+        let root = temp_dir("notes");
+        let library = root.join("library");
+        let data = root.join("data");
+        fs::create_dir_all(&library).unwrap();
+        copy_sample(&library, "sample.epub");
+        let path = library.join("sample.epub");
+        let mut app = App::new(AppConfig::new(&library, &data)).unwrap();
+        app.open_path(&path).unwrap();
+        let _ = app.render();
+        assert!(app.tap(817, 1600)); // highlight mode
+        let _ = app.render();
+        let (x1, x2, y) = {
+            let reader = app.reader_state().unwrap();
+            let config = &reader.document.config;
+            let line = reader
+                .document
+                .pages
+                .iter()
+                .flat_map(|page| page.lines.iter())
+                .find(|line| {
+                    line.glyphs.len() >= 16
+                        && reader.book.blocks[line.block_index].text.contains(' ')
+                })
+                .unwrap();
+            let x1 = (config.margin_left + line.glyphs[2].x + 4.0) as i32;
+            let x2 = (config.margin_left + line.glyphs[13].x + 4.0) as i32;
+            let y = (config.margin_top + line.baseline - 8.0) as i32;
+            (x1, x2, y)
+        };
+        assert!(app.drag(x1, y));
+        assert!(app.selection_preview.is_some());
+        assert!(app.drag(x2, y));
+        let preview = app.selection_preview.unwrap();
+        assert!(preview.char_end > preview.char_start);
+        let _ = app.render();
+        assert!(app.tap(x2, y)); // release selection
+        assert_eq!(app.highlights_for(&path).len(), 1);
+        let range = app.highlights_for(&path)[0].clone();
+        assert!(range.char_end - range.char_start > 3);
+        assert!(app.tap(817, 1600)); // leave highlight mode
+        let _ = app.render();
+
+        assert!(app.tap(1045, 1600)); // notes list
+        assert!(app.notes_open);
+        let notes_img = app.render();
+        assert!(notes_img.ink_ratio() > 0.001);
+        // Edit note button in first row.
+        assert!(app.tap(1076, 304));
+        assert!(app.note_edit_index.is_some());
+        let editor = app.render();
+        assert!(editor.ink_ratio() > 0.001);
+        // Type "ok" using the on-screen keyboard.
+        assert!(app.tap(1003, 952)); // o
+        assert!(app.tap(893, 1064)); // k
+        assert_eq!(app.note_buffer, "ok");
+        let _ = app.render();
+        assert!(app.tap(1074, 1288)); // save note
+        assert!(app.note_edit_index.is_none());
+        assert!(app.notes_open);
+        assert_eq!(app.highlights_for(&path)[0].note, "ok");
+        let saved_with_note = fs::read_to_string(data.join("highlights.tsv")).unwrap();
+        assert!(saved_with_note.trim_end().ends_with("\tok"));
+        let _ = app.render();
+
+        // Jump to highlight from the notes list.
+        assert!(app.tap(618, 342));
+        assert!(!app.notes_open);
+        assert_eq!(app.screen(), Screen::Reader);
+        assert!(app.search_highlight.is_some());
+        let _ = app.render();
+
+        assert!(app.tap(1045, 1600)); // reopen notes
+        let _ = app.render();
+        assert!(app.tap(1076, 382)); // remove highlight
+        assert!(app.highlights_for(&path).is_empty());
+        let _ = app.render();
+        assert!(app.tap(172, 52)); // close notes
+        assert!(!app.notes_open);
+        drop(app);
+
+        // Persisted note format is reloaded and legacy block highlights load too.
+        let app2 = App::new(AppConfig::new(&library, &data)).unwrap();
+        assert!(app2.highlights_for(&path).is_empty());
+        let saved = fs::read_to_string(data.join("highlights.tsv")).unwrap();
+        assert!(!saved.contains("sample.epub"));
+
+        // Legacy block highlights still load as whole-block ranges.
+        let legacy_data = root.join("legacy");
+        fs::create_dir_all(&legacy_data).unwrap();
+        fs::write(
+            legacy_data.join("highlights.tsv"),
+            format!("{}\t0\n", path.display()),
+        )
+        .unwrap();
+        let legacy = App::new(AppConfig::new(&library, &legacy_data)).unwrap();
+        let loaded = legacy.highlights_for(&path);
+        assert_eq!(loaded.len(), 1);
+        assert_eq!(loaded[0].block_index, 0);
+        assert_eq!(loaded[0].char_end, usize::MAX);
         let _ = fs::remove_dir_all(&root);
     }
 
