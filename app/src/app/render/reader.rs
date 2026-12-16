@@ -119,9 +119,9 @@ impl App {
             targets,
         );
         let quick_rect = Rect {
-            x: 986,
+            x: 978,
             y: 18,
-            w: 68,
+            w: 44,
             h: 52,
         };
         self.draw_icon_only_button(
@@ -131,7 +131,7 @@ impl App {
             Action::OpenQuickSettings,
             targets,
         );
-        self.draw_battery_indicator(&mut bmp, PAGE_W - MARGIN, 22);
+        self.draw_status_indicators(&mut bmp, PAGE_W - MARGIN, 22, true);
 
         let top_bar_h = 88;
         let (left_action, right_action) = if self.settings.invert_touch_zones {

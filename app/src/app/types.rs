@@ -357,6 +357,7 @@ pub(crate) enum Action {
     OpenSubpage(SettingsSubpage),
     BackToRoot,
     ToggleWifi,
+    ToggleAirplaneMode,
     RefreshWifi,
     OpenWifiNetworks,
     ScanWifi,

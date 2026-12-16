@@ -109,6 +109,17 @@ fn home_shows_wifi_and_airplane_status() {
     let offline = app.render();
     assert_ne!(airplane.pixels, connected.pixels);
     assert_ne!(connected.pixels, offline.pixels);
+    app.wifi_status.enabled = true;
+    app.wifi_change = None;
+    assert!(app.dispatch_action(Action::ToggleAirplaneMode));
+    assert!(!app.wifi_status.enabled);
+    assert_eq!(app.take_wifi_change(), Some(false));
+    assert!(app.dispatch_action(Action::ToggleAirplaneMode));
+    assert!(app.wifi_status.enabled);
+    assert_eq!(app.take_wifi_change(), Some(true));
+    app.screen = Screen::Library;
+    let library = app.render();
+    assert!(library.ink_ratio() > 0.001);
     let _ = fs::remove_dir_all(&root);
 }
 

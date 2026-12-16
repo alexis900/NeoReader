@@ -23,7 +23,7 @@ impl App {
             0,
         );
         icons::draw(&mut bmp, Icon::Settings, PAGE_W - MARGIN - 58, 54, 58, 0);
-        self.draw_battery_indicator(&mut bmp, PAGE_W - MARGIN - 76, 62);
+        self.draw_status_indicators(&mut bmp, PAGE_W - MARGIN - 76, 62, false);
 
         let nav_gap = 14;
         let nav_w = (content_w - nav_gap) / 2;
@@ -381,6 +381,31 @@ impl App {
                         ),
                         Icon::ServerTower,
                         Action::OpenSubpage(SettingsSubpage::Ssh),
+                        targets,
+                    );
+                    let airplane_rect = Rect {
+                        x: MARGIN,
+                        y: 744,
+                        w: content_w,
+                        h: 124,
+                    };
+                    let airplane_label = self.tf(
+                        "settings.airplane_mode",
+                        &[enabled_label(
+                            self.settings.language,
+                            !self.wifi_status.enabled,
+                        )],
+                    );
+                    self.draw_icon_button(
+                        &mut bmp,
+                        airplane_rect,
+                        &airplane_label,
+                        if self.wifi_status.enabled {
+                            Icon::Wifi
+                        } else {
+                            Icon::WifiOff
+                        },
+                        Action::ToggleAirplaneMode,
                         targets,
                     );
                 }

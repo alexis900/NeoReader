@@ -21,7 +21,7 @@ impl App {
             Action::CloseSearch,
             targets,
         );
-        self.draw_battery_indicator(&mut bmp, PAGE_W - MARGIN, 22);
+        self.draw_status_indicators(&mut bmp, PAGE_W - MARGIN, 22, false);
 
         let input_rect = Rect {
             x: MARGIN,
