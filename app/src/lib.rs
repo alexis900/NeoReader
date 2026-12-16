@@ -276,6 +276,16 @@ fn library_view_label(lang: Language, view: LibraryView) -> String {
     i18n::tr(lang, key).to_string()
 }
 
+fn reading_profile_label(lang: Language, profile: ReadingProfile) -> String {
+    let key = match profile {
+        ReadingProfile::Compact => "settings.profile_compact",
+        ReadingProfile::Normal => "settings.profile_normal",
+        ReadingProfile::Large => "settings.profile_large",
+        ReadingProfile::Custom => "settings.profile_custom",
+    };
+    i18n::tr(lang, key).to_string()
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AppSettings {
     pub autostart: bool,
@@ -407,6 +417,9 @@ enum Action {
     ToggleHighlightMode,
     ToggleHighlightBlock(usize),
     CycleRefreshMode,
+    OpenQuickSettings,
+    CloseQuickSettings,
+    CycleReadingProfile,
     FontDown,
     FontUp,
     MarginDown,
@@ -497,6 +510,7 @@ pub struct App {
     bookmarks_open: bool,
     bookmarks_page: usize,
     highlight_mode: bool,
+    quick_open: bool,
     keyboard_shift: bool,
     keyboard_symbols: bool,
     exit_requested: bool,
@@ -592,6 +606,7 @@ impl App {
             bookmarks_open: false,
             bookmarks_page: 0,
             highlight_mode: false,
+            quick_open: false,
             keyboard_shift: false,
             keyboard_symbols: false,
             exit_requested: false,
@@ -658,6 +673,10 @@ impl App {
 
     pub fn highlight_mode(&self) -> bool {
         self.highlight_mode
+    }
+
+    pub fn quick_settings_open(&self) -> bool {
+        self.quick_open
     }
 
     pub fn bookmarks_for(&self, path: &Path) -> &[BookmarkPosition] {
@@ -829,6 +848,7 @@ impl App {
         self.bookmarks_open = false;
         self.bookmarks_page = 0;
         self.highlight_mode = false;
+        self.quick_open = false;
         self.library_filter_open = false;
         self.message = None;
         let _ = self.save_state();
@@ -877,6 +897,27 @@ impl App {
             },
         );
         let _ = self.save_state();
+    }
+
+    fn apply_reading_profile(&mut self, profile: ReadingProfile) -> bool {
+        let Some((size, margin, line_height, paragraph_gap)) = profile.preset() else {
+            return false;
+        };
+        if self.settings.reading_profile == profile
+            && (self.settings.font_size - size).abs() < f32::EPSILON
+            && (self.settings.margin - margin).abs() < f32::EPSILON
+            && (self.settings.line_height - line_height).abs() < f32::EPSILON
+            && (self.settings.paragraph_gap - paragraph_gap).abs() < f32::EPSILON
+        {
+            return false;
+        }
+        self.settings.reading_profile = profile;
+        self.settings.font_size = size;
+        self.settings.margin = margin;
+        self.settings.line_height = line_height;
+        self.settings.paragraph_gap = paragraph_gap;
+        self.apply_reading_settings();
+        true
     }
 
     pub fn apply_reading_settings(&mut self) {
@@ -1790,31 +1831,42 @@ impl App {
                 let _ = self.save_highlights();
                 true
             }
+            Action::OpenQuickSettings => {
+                if self.reader.is_some() {
+                    self.quick_open = true;
+                    self.toc_open = false;
+                    self.search_open = false;
+                    self.bookmarks_open = false;
+                    self.highlight_mode = false;
+                    self.search_highlight = None;
+                    true
+                } else {
+                    false
+                }
+            }
+            Action::CloseQuickSettings => {
+                if self.quick_open {
+                    self.quick_open = false;
+                    true
+                } else {
+                    false
+                }
+            }
+            Action::CycleReadingProfile => {
+                let next = match self.settings.reading_profile {
+                    ReadingProfile::Compact => ReadingProfile::Normal,
+                    ReadingProfile::Normal => ReadingProfile::Large,
+                    ReadingProfile::Large => ReadingProfile::Compact,
+                    ReadingProfile::Custom => ReadingProfile::Normal,
+                };
+                self.apply_reading_profile(next)
+            }
             Action::CycleRefreshMode => {
                 self.settings.refresh_mode = self.settings.refresh_mode.next();
                 let _ = self.save_settings();
                 true
             }
-            Action::SelectReadingProfile(profile) => {
-                let Some((size, margin, line_height, paragraph_gap)) = profile.preset() else {
-                    return false;
-                };
-                if self.settings.reading_profile == profile
-                    && (self.settings.font_size - size).abs() < f32::EPSILON
-                    && (self.settings.margin - margin).abs() < f32::EPSILON
-                    && (self.settings.line_height - line_height).abs() < f32::EPSILON
-                    && (self.settings.paragraph_gap - paragraph_gap).abs() < f32::EPSILON
-                {
-                    return false;
-                }
-                self.settings.reading_profile = profile;
-                self.settings.font_size = size;
-                self.settings.margin = margin;
-                self.settings.line_height = line_height;
-                self.settings.paragraph_gap = paragraph_gap;
-                self.apply_reading_settings();
-                true
-            }
+            Action::SelectReadingProfile(profile) => self.apply_reading_profile(profile),
             Action::SelectFontFamily(family) => {
                 if self.settings.font_family == family {
                     return false;
@@ -1949,7 +2001,9 @@ impl App {
                 }
             }
             Screen::Reader => {
-                if self.search_open {
+                if self.quick_open {
+                    self.render_quick_settings(&mut targets)
+                } else if self.search_open {
                     self.render_search(&mut targets)
                 } else if self.toc_open {
                     self.render_toc(&mut targets)
@@ -3116,6 +3170,256 @@ impl App {
         bmp
     }
 
+    fn render_quick_settings(&self, targets: &mut Vec<HitTarget>) -> Bitmap {
+        let mut bmp = Bitmap::new(PAGE_W as u32, PAGE_H as u32, 255);
+        let content_w = PAGE_W - 2 * MARGIN;
+        let back_rect = Rect {
+            x: MARGIN,
+            y: 24,
+            w: 260,
+            h: 56,
+        };
+        self.draw_icon_button(
+            &mut bmp,
+            back_rect,
+            self.t("common.back"),
+            Icon::ChevronLeft,
+            Action::CloseQuickSettings,
+            targets,
+        );
+        self.draw_battery_indicator(&mut bmp, PAGE_W - MARGIN, 44);
+        self.draw_text(&mut bmp, self.t("quick.title"), MARGIN, 136, 46.0, true, 0);
+        bmp.fill_rect(MARGIN, 164, content_w as u32, 2, 0);
+
+        self.draw_section_title(&mut bmp, Icon::Sun, self.t("settings.frontlight"), 220);
+        let light_y = 242;
+        let light_h = 120;
+        let side = 168;
+        let gap = 18;
+        let minus_rect = Rect {
+            x: MARGIN,
+            y: light_y,
+            w: side,
+            h: light_h,
+        };
+        self.draw_icon_only_button(
+            &mut bmp,
+            minus_rect,
+            Icon::Minus,
+            Action::LightDown,
+            targets,
+        );
+        let level_rect = Rect {
+            x: MARGIN + side + gap,
+            y: light_y,
+            w: content_w - 2 * (side + gap),
+            h: light_h,
+        };
+        self.draw_frame(&mut bmp, level_rect, 2, 0);
+        self.draw_text_centered(
+            &mut bmp,
+            &self.tf(
+                "settings.frontlight_level",
+                &[
+                    &self.light_status.level.to_string(),
+                    &self.light_status.max.to_string(),
+                ],
+            ),
+            level_rect,
+            32.0,
+            true,
+            0,
+        );
+        let plus_rect = Rect {
+            x: PAGE_W - MARGIN - side,
+            y: light_y,
+            w: side,
+            h: light_h,
+        };
+        self.draw_icon_only_button(&mut bmp, plus_rect, Icon::Plus, Action::LightUp, targets);
+
+        self.draw_section_title(&mut bmp, Icon::Eye, self.t("quick.display"), 420);
+        let night_rect = Rect {
+            x: MARGIN,
+            y: 442,
+            w: 538,
+            h: 120,
+        };
+        let night_label = self.tf(
+            "settings.night_mode",
+            &[enabled_label(
+                self.settings.language,
+                self.settings.night_mode,
+            )],
+        );
+        self.draw_icon_toggle_button(
+            &mut bmp,
+            night_rect,
+            &night_label,
+            if self.settings.night_mode {
+                Icon::Moon
+            } else {
+                Icon::Sun
+            },
+            self.settings.night_mode,
+            Action::ToggleNightMode,
+            targets,
+        );
+        let refresh_rect = Rect {
+            x: 626,
+            y: 442,
+            w: 538,
+            h: 120,
+        };
+        let refresh_label = self.tf(
+            "settings.refresh_mode",
+            &[&refresh_mode_label(
+                self.settings.language,
+                self.settings.refresh_mode,
+            )],
+        );
+        self.draw_icon_button(
+            &mut bmp,
+            refresh_rect,
+            &refresh_label,
+            Icon::Refresh,
+            Action::CycleRefreshMode,
+            targets,
+        );
+
+        self.draw_section_title(&mut bmp, Icon::Sliders, self.t("quick.reading"), 620);
+        let profile_rect = Rect {
+            x: MARGIN,
+            y: 642,
+            w: 480,
+            h: 120,
+        };
+        let profile_label = self.tf(
+            "quick.profile",
+            &[&reading_profile_label(
+                self.settings.language,
+                self.settings.reading_profile,
+            )],
+        );
+        self.draw_icon_button(
+            &mut bmp,
+            profile_rect,
+            &profile_label,
+            Icon::Eye,
+            Action::CycleReadingProfile,
+            targets,
+        );
+        let font_minus = Rect {
+            x: 568,
+            y: 642,
+            w: 140,
+            h: 120,
+        };
+        self.draw_icon_only_button(&mut bmp, font_minus, Icon::Minus, Action::FontDown, targets);
+        let font_value = Rect {
+            x: 720,
+            y: 642,
+            w: 292,
+            h: 120,
+        };
+        self.draw_frame(&mut bmp, font_value, 2, 0);
+        self.draw_text_centered(
+            &mut bmp,
+            &format!("{:.0} pt", self.settings.font_size),
+            font_value,
+            30.0,
+            true,
+            0,
+        );
+        let font_plus = Rect {
+            x: 1024,
+            y: 642,
+            w: 140,
+            h: 120,
+        };
+        self.draw_icon_only_button(&mut bmp, font_plus, Icon::Plus, Action::FontUp, targets);
+
+        self.draw_section_title(&mut bmp, Icon::Router, self.t("settings.network"), 820);
+        let wifi_rect = Rect {
+            x: MARGIN,
+            y: 842,
+            w: 538,
+            h: 120,
+        };
+        let wifi_label = self.tf(
+            "settings.wifi_toggle",
+            &[enabled_label(
+                self.settings.language,
+                self.wifi_status.enabled,
+            )],
+        );
+        self.draw_icon_button(
+            &mut bmp,
+            wifi_rect,
+            &wifi_label,
+            if self.wifi_status.enabled {
+                Icon::Wifi
+            } else {
+                Icon::WifiOff
+            },
+            Action::ToggleWifi,
+            targets,
+        );
+        let ssh_rect = Rect {
+            x: 626,
+            y: 842,
+            w: 538,
+            h: 120,
+        };
+        let ssh_label = self.tf(
+            "settings.ssh_server",
+            &[enabled_label(
+                self.settings.language,
+                self.settings.ssh_server,
+            )],
+        );
+        self.draw_icon_button(
+            &mut bmp,
+            ssh_rect,
+            &ssh_label,
+            Icon::ServerTower,
+            Action::ToggleSshServer,
+            targets,
+        );
+
+        self.draw_section_title(&mut bmp, Icon::Moon, self.t("settings.energy"), 1020);
+        let sleep_rect = Rect {
+            x: MARGIN,
+            y: 1042,
+            w: content_w,
+            h: 120,
+        };
+        self.draw_icon_button(
+            &mut bmp,
+            sleep_rect,
+            self.t("settings.sleep_now"),
+            Icon::Moon,
+            Action::SleepNow,
+            targets,
+        );
+        self.draw_text(&mut bmp, self.t("quick.help"), MARGIN, 1228, 22.0, false, 0);
+        let bottom_back = Rect {
+            x: MARGIN,
+            y: 1480,
+            w: content_w,
+            h: 96,
+        };
+        self.draw_icon_button(
+            &mut bmp,
+            bottom_back,
+            self.t("common.back"),
+            Icon::ChevronLeft,
+            Action::CloseQuickSettings,
+            targets,
+        );
+        bmp
+    }
+
     fn render_reader(&mut self, targets: &mut Vec<HitTarget>) -> Bitmap {
         let Some(reader) = self.reader.as_ref() else {
             return self.render_home(targets);
@@ -3229,6 +3533,19 @@ impl App {
             Icon::Bookmark,
             bookmarked,
             Action::ToggleBookmark,
+            targets,
+        );
+        let quick_rect = Rect {
+            x: 986,
+            y: 18,
+            w: 68,
+            h: 52,
+        };
+        self.draw_icon_only_button(
+            &mut bmp,
+            quick_rect,
+            Icon::Settings,
+            Action::OpenQuickSettings,
             targets,
         );
         self.draw_battery_indicator(&mut bmp, PAGE_W - MARGIN, 22);
@@ -6200,6 +6517,94 @@ mod tests {
                 "mode {code} on page turn"
             );
         }
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn quick_settings_panel_controls_and_persistence() {
+        let root = temp_dir("quick");
+        let library = root.join("library");
+        let data = root.join("data");
+        fs::create_dir_all(&library).unwrap();
+        copy_sample(&library, "sample.epub");
+        let mut app = App::new(AppConfig::new(&library, &data)).unwrap();
+        app.open_path(&library.join("sample.epub")).unwrap();
+        let _ = app.render();
+        assert!(app.tap(1020, 44));
+        assert!(app.quick_settings_open());
+        let panel = app.render();
+        assert!(panel.ink_ratio() > 0.001);
+
+        let before_level = app.light_status().level;
+        let max = app.light_status().max;
+        let expected = before_level.saturating_add(2).min(max);
+        if expected != before_level {
+            assert!(app.tap(1080, 302));
+            assert_eq!(app.light_status().level, expected);
+            assert_eq!(app.take_light_change(), Some(expected));
+            let _ = app.render();
+        }
+
+        assert!(app.tap(341, 502));
+        assert!(app.settings().night_mode);
+        let dark = app.render();
+        assert_eq!(dark.pixels[0], 0);
+        assert!(app.tap(341, 502));
+        assert!(!app.settings().night_mode);
+        let _ = app.render();
+
+        assert!(app.tap(895, 502));
+        assert_eq!(app.settings().refresh_mode, RefreshMode::Full);
+        let _ = app.render();
+
+        assert!(app.tap(312, 702));
+        assert_eq!(app.settings().reading_profile, ReadingProfile::Large);
+        assert_eq!(app.settings().font_size, 46.0);
+        assert_eq!(app.settings().margin, 84.0);
+        assert!((app.settings().line_height - 1.60).abs() < 0.001);
+        let _ = app.render();
+        assert!(app.tap(638, 702));
+        assert_eq!(app.settings().font_size, 44.0);
+        assert_eq!(app.settings().reading_profile, ReadingProfile::Custom);
+        let _ = app.render();
+        assert!(app.tap(1094, 702));
+        assert_eq!(app.settings().font_size, 46.0);
+        let _ = app.render();
+
+        let wifi_before = app.wifi_status().enabled;
+        assert!(app.tap(341, 902));
+        assert_ne!(app.wifi_status().enabled, wifi_before);
+        assert_eq!(app.take_wifi_change(), Some(!wifi_before));
+        let _ = app.render();
+        assert!(app.tap(895, 902));
+        assert!(!app.settings().ssh_server);
+        let _ = app.render();
+
+        assert!(app.tap(618, 1102));
+        assert!(app.is_sleeping());
+        let sleep_screen = app.render();
+        assert!(sleep_screen.ink_ratio() > 0.0001);
+        app.wake();
+        app.refresh_diag();
+        let _ = app.render();
+        assert!(app.quick_settings_open());
+        assert!(app.tap(618, 1528));
+        assert!(!app.quick_settings_open());
+        assert_eq!(app.screen(), Screen::Reader);
+        assert_eq!(app.reader_state().unwrap().page, 1);
+        let _ = app.render();
+        drop(app);
+
+        let app2 = App::new(AppConfig::new(&library, &data)).unwrap();
+        assert!(!app2.settings().ssh_server);
+        assert_eq!(app2.settings().refresh_mode, RefreshMode::Full);
+        assert_eq!(app2.settings().reading_profile, ReadingProfile::Custom);
+        assert_eq!(app2.settings().font_size, 46.0);
+        let saved = fs::read_to_string(data.join("settings.tsv")).unwrap();
+        assert!(saved.contains("ssh_server\t0"));
+        assert!(saved.contains("refresh_mode\tfull"));
+        assert!(saved.contains("font_size\t46.0"));
+        assert!(saved.contains("reading_profile\tcustom"));
         let _ = fs::remove_dir_all(&root);
     }
 
