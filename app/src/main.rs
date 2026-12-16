@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use neoreader_app::platform::autostart;
 use neoreader_app::platform::framebuffer::Framebuffer;
-use neoreader_app::platform::input::EvdevInput;
+use neoreader_app::platform::input::{EvdevInput, TouchEvent};
 use neoreader_app::platform::light;
 use neoreader_app::platform::ssh;
 use neoreader_app::platform::wifi;
@@ -229,18 +229,19 @@ fn run() -> Result<(), String> {
     }
     let mut last_activity = Instant::now();
     let mut sleep_light_off = false;
+    let mut needs_render = true;
     loop {
         if app.is_sleeping() {
             let bitmap = app.render();
             framebuffer.present(&bitmap, app.last_refresh_full())?;
+            if options.once {
+                return Ok(());
+            }
             if !sleep_light_off {
                 if let Err(err) = light::set_level(0) {
                     eprintln!("warning: frontlight sleep: {err}");
                 }
                 sleep_light_off = true;
-            }
-            if options.once {
-                return Ok(());
             }
             let _ = input.wait_tap()?;
             app.wake();
@@ -253,16 +254,20 @@ fn run() -> Result<(), String> {
                 sleep_light_off = false;
             }
             last_activity = Instant::now();
+            needs_render = true;
             continue;
         }
-        let bitmap = app.render();
-        framebuffer.present(&bitmap, app.last_refresh_full())?;
-        if options.once {
-            return Ok(());
+        if needs_render {
+            let bitmap = app.render();
+            framebuffer.present(&bitmap, app.last_refresh_full())?;
+            if options.once {
+                return Ok(());
+            }
+            needs_render = false;
         }
         let timeout_minutes = app.settings().sleep_timeout_minutes;
-        let tap = if timeout_minutes == 0 {
-            Some(input.wait_tap()?)
+        let event: Option<TouchEvent> = if timeout_minutes == 0 {
+            input.wait_touch_timeout(-1)?
         } else {
             let total = Duration::from_secs(timeout_minutes as u64 * 60);
             let remaining = total.saturating_sub(last_activity.elapsed());
@@ -270,42 +275,59 @@ fn run() -> Result<(), String> {
             if ms == 0 {
                 None
             } else {
-                input.wait_tap_timeout(ms.max(1))?
+                input.wait_touch_timeout(ms.max(1))?
             }
         };
-        let Some((x, y)) = tap else {
+        let Some(event) = event else {
             app.enter_sleep();
+            needs_render = true;
             continue;
         };
         last_activity = Instant::now();
-        let ssh_before = app.settings().ssh_server;
-        let autostart_before = app.settings().autostart;
-        app.tap(x, y);
-        app.refresh_diag();
-        if app.settings().autostart != autostart_before {
-            if let Err(err) = autostart::apply(app.settings().autostart) {
-                eprintln!("warning: autostart: {err}");
+        match event {
+            TouchEvent::Move(x, y) => {
+                if app.drag(x, y) {
+                    if let Some(level) = app.take_light_change() {
+                        if let Err(err) = light::set_level(level) {
+                            eprintln!("warning: frontlight: {err}");
+                        }
+                        app.refresh_light();
+                    }
+                    needs_render = true;
+                }
             }
-        }
-        if app.settings().ssh_server != ssh_before {
-            if let Err(err) = ssh::apply(app.settings().ssh_server) {
-                eprintln!("warning: SSH server: {err}");
+            TouchEvent::Tap(x, y) => {
+                let ssh_before = app.settings().ssh_server;
+                let autostart_before = app.settings().autostart;
+                app.tap(x, y);
+                app.refresh_diag();
+                if app.settings().autostart != autostart_before {
+                    if let Err(err) = autostart::apply(app.settings().autostart) {
+                        eprintln!("warning: autostart: {err}");
+                    }
+                }
+                if app.settings().ssh_server != ssh_before {
+                    if let Err(err) = ssh::apply(app.settings().ssh_server) {
+                        eprintln!("warning: SSH server: {err}");
+                    }
+                }
+                if let Some(level) = app.take_light_change() {
+                    if let Err(err) = light::set_level(level) {
+                        eprintln!("warning: frontlight: {err}");
+                    }
+                    app.refresh_light();
+                }
+                if let Some(enabled) = app.take_wifi_change() {
+                    if let Err(err) = wifi::set_enabled(enabled) {
+                        eprintln!("warning: Wi-Fi: {err}");
+                    }
+                    app.refresh_wifi();
+                }
+                if app.take_exit_request() {
+                    return Ok(());
+                }
+                needs_render = true;
             }
-        }
-        if let Some(level) = app.take_light_change() {
-            if let Err(err) = light::set_level(level) {
-                eprintln!("warning: frontlight: {err}");
-            }
-            app.refresh_light();
-        }
-        if let Some(enabled) = app.take_wifi_change() {
-            if let Err(err) = wifi::set_enabled(enabled) {
-                eprintln!("warning: Wi-Fi: {err}");
-            }
-            app.refresh_wifi();
-        }
-        if app.take_exit_request() {
-            return Ok(());
         }
     }
 }

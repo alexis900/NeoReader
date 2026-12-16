@@ -70,6 +70,12 @@ fn map_axis(value: i32, range: Option<(i32, i32)>, screen: i32) -> i32 {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TouchEvent {
+    Move(i32, i32),
+    Tap(i32, i32),
+}
+
 pub struct EvdevInput {
     fd: c_int,
     screen_width: i32,
@@ -141,15 +147,31 @@ impl EvdevInput {
 
     /// Wait for one touch release and return screen coordinates.
     pub fn wait_tap(&self) -> Result<(i32, i32), String> {
-        self.wait_tap_timeout(-1)?
-            .ok_or_else(|| "input timeout".to_string())
+        loop {
+            if let Some(TouchEvent::Tap(x, y)) = self.wait_touch_timeout(-1)? {
+                return Ok((x, y));
+            }
+        }
     }
 
     /// Wait up to `timeout_ms` milliseconds for a touch release. `-1` blocks.
+    /// Intermediate finger moves are ignored.
     pub fn wait_tap_timeout(&self, timeout_ms: i32) -> Result<Option<(i32, i32)>, String> {
+        loop {
+            match self.wait_touch_timeout(timeout_ms)? {
+                None => return Ok(None),
+                Some(TouchEvent::Move(_, _)) => continue,
+                Some(TouchEvent::Tap(x, y)) => return Ok(Some((x, y))),
+            }
+        }
+    }
+
+    /// Wait for a touch move while pressed or a touch release.
+    pub fn wait_touch_timeout(&self, timeout_ms: i32) -> Result<Option<TouchEvent>, String> {
         let mut x = 0i32;
         let mut y = 0i32;
         let mut down = false;
+        let mut pending_move = false;
         loop {
             let mut poll_fd = libc::pollfd {
                 fd: self.fd,
@@ -169,13 +191,23 @@ impl EvdevInput {
             }
             let event = self.read_event()?;
             match (event.type_, event.code) {
-                (EV_ABS, ABS_X) | (EV_ABS, ABS_MT_POSITION_X) => x = event.value,
-                (EV_ABS, ABS_Y) | (EV_ABS, ABS_MT_POSITION_Y) => y = event.value,
+                (EV_ABS, ABS_X) | (EV_ABS, ABS_MT_POSITION_X) => {
+                    x = event.value;
+                    if down {
+                        pending_move = true;
+                    }
+                }
+                (EV_ABS, ABS_Y) | (EV_ABS, ABS_MT_POSITION_Y) => {
+                    y = event.value;
+                    if down {
+                        pending_move = true;
+                    }
+                }
                 (EV_ABS, ABS_MT_TRACKING_ID) => {
                     if event.value >= 0 {
                         down = true;
                     } else if down {
-                        return Ok(Some((
+                        return Ok(Some(TouchEvent::Tap(
                             map_axis(x, self.x_range, self.screen_width),
                             map_axis(y, self.y_range, self.screen_height),
                         )));
@@ -185,13 +217,18 @@ impl EvdevInput {
                     if event.value == 1 {
                         down = true;
                     } else if event.value == 0 && down {
-                        return Ok(Some((
+                        return Ok(Some(TouchEvent::Tap(
                             map_axis(x, self.x_range, self.screen_width),
                             map_axis(y, self.y_range, self.screen_height),
                         )));
                     }
                 }
-                (EV_SYN, _) => {}
+                (EV_SYN, _) if down && pending_move => {
+                    return Ok(Some(TouchEvent::Move(
+                        map_axis(x, self.x_range, self.screen_width),
+                        map_axis(y, self.y_range, self.screen_height),
+                    )));
+                }
                 _ => {}
             }
         }
