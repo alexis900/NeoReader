@@ -323,6 +323,15 @@ fn run() -> Result<(), String> {
                     }
                     app.refresh_wifi();
                 }
+                if let Some(request) = app.take_wifi_connect_request() {
+                    let result = wifi::connect(
+                        &request.ssid,
+                        request.password.as_deref(),
+                        request.open,
+                        request.known,
+                    );
+                    app.handle_wifi_connect_result(&request.ssid, result);
+                }
                 if app.take_exit_request() {
                     return Ok(());
                 }
