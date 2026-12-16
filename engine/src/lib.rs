@@ -16,7 +16,9 @@ pub use book::{
     BookFormat, BookMetadata, SearchHit, TocEntry,
 };
 pub use error::{EngineError, Result};
-pub use layout::{HighlightRange, LayoutConfig, Line, Page, PagedBook, PlacedGlyph};
+pub use layout::{
+    FontFamily, HighlightRange, LayoutConfig, Line, Page, PagedBook, PlacedGlyph, PlacedImage,
+};
 pub use render::{Bitmap, Engine};
 
 pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");

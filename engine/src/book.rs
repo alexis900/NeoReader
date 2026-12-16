@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::fs;
 use std::io::{Cursor, Read};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use zip::ZipArchive;
 
@@ -32,16 +32,66 @@ pub struct BookMetadata {
     pub format: BookFormat,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum BlockKind {
+    #[default]
     Paragraph,
     Heading(u8),
+    Image,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum TextAlign {
+    #[default]
+    Left,
+    Center,
+    Right,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct BlockStyle {
+    pub bold: bool,
+    pub italic: bool,
+    pub align: TextAlign,
+    /// Block quotation: indented on both sides.
+    pub quote: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StyleRange {
+    pub start: usize,
+    pub end: usize,
+    pub bold: bool,
+    pub italic: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ImageData {
+    pub width: u32,
+    pub height: u32,
+    /// 8-bit grayscale pixels, row-major, 0 = black and 255 = white.
+    pub gray: Vec<u8>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Block {
     pub kind: BlockKind,
     pub text: String,
+    pub style: BlockStyle,
+    pub emphasis: Vec<StyleRange>,
+    pub image: Option<ImageData>,
+}
+
+impl Block {
+    fn text_block(kind: BlockKind, text: String) -> Self {
+        Self {
+            kind,
+            text,
+            style: BlockStyle::default(),
+            emphasis: Vec::new(),
+            image: None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -158,6 +208,50 @@ pub fn open_book(path: impl AsRef<Path>) -> Result<Book> {
     let path = path.as_ref();
     let data = fs::read(path)?;
     let name = path.to_string_lossy().to_string();
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if matches!(ext.as_str(), "html" | "htm" | "xhtml") {
+        let title = title_from_name(&name);
+        let text = decode_text(&data);
+        let base = path.parent().map(Path::to_path_buf);
+        let mut blocks = extract_html_blocks_with_images(&text, &mut |src| {
+            let href = src.split('#').next().unwrap_or(src);
+            if href.starts_with("data:") {
+                return None;
+            }
+            let decoded = percent_decode(href);
+            let candidate = if let Some(base) = &base {
+                if decoded.starts_with('/') {
+                    PathBuf::from(decoded.trim_start_matches('/'))
+                } else {
+                    base.join(decoded)
+                }
+            } else {
+                PathBuf::from(decoded)
+            };
+            fs::read(candidate)
+                .ok()
+                .and_then(|bytes| decode_image(&bytes))
+        });
+        if blocks.is_empty() {
+            return Err(EngineError::InvalidBook(
+                "HTML document has no readable text".into(),
+            ));
+        }
+        let toc = toc_from_headings(&blocks);
+        return Ok(Book {
+            metadata: BookMetadata {
+                title,
+                author: None,
+                format: BookFormat::Html,
+            },
+            blocks: std::mem::take(&mut blocks),
+            toc,
+        });
+    }
     open_book_bytes(&name, &data)
 }
 
@@ -359,10 +453,7 @@ fn parse_text_book(title: &str, text: &str) -> Result<Book> {
     let flush = |current: &mut String, blocks: &mut Vec<Block>| {
         let trimmed = current.trim();
         if !trimmed.is_empty() {
-            blocks.push(Block {
-                kind: BlockKind::Paragraph,
-                text: trimmed.to_string(),
-            });
+            blocks.push(Block::text_block(BlockKind::Paragraph, trimmed.to_string()));
         }
         current.clear();
     };
@@ -570,7 +661,16 @@ fn parse_epub(data: &[u8]) -> Result<Book> {
         };
         let html = decode_text(&content);
         let start = blocks.len();
-        blocks.extend(extract_html_blocks(&html));
+        let mut resolved = extract_html_blocks_with_images(&html, &mut |src| {
+            if src.starts_with("data:") {
+                return None;
+            }
+            let path = resolve_href(&entry_name, src);
+            read_zip_entry(&mut archive, &path)
+                .ok()
+                .and_then(|bytes| decode_image(&bytes))
+        });
+        blocks.append(&mut resolved);
         block_starts.entry(entry_name).or_insert(start);
     }
 
@@ -718,107 +818,462 @@ fn is_block_tag(name: &str) -> bool {
     )
 }
 
-fn normalize_html_text(raw: &str) -> String {
-    let mut out = String::with_capacity(raw.len());
-    let mut prev_space = false;
-    for ch in raw.chars() {
-        if ch == '\u{000B}' {
-            while out.ends_with(' ') {
+fn decode_image(bytes: &[u8]) -> Option<ImageData> {
+    let image = image::load_from_memory(bytes).ok()?;
+    let luma = image.to_luma8();
+    let (width, height) = luma.dimensions();
+    if width == 0 || height == 0 || width as u64 * height as u64 > 16_000_000 {
+        return None;
+    }
+    let max_side = width.max(height);
+    if max_side > 1200 {
+        let scale = 1200.0 / max_side as f32;
+        let new_width = ((width as f32 * scale).round() as u32).max(1);
+        let new_height = ((height as f32 * scale).round() as u32).max(1);
+        let resized = image::imageops::resize(
+            &luma,
+            new_width,
+            new_height,
+            image::imageops::FilterType::Triangle,
+        );
+        return Some(ImageData {
+            width: resized.width(),
+            height: resized.height(),
+            gray: resized.into_raw(),
+        });
+    }
+    Some(ImageData {
+        width,
+        height,
+        gray: luma.into_raw(),
+    })
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct StyledChar {
+    ch: char,
+    bold: bool,
+    italic: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+struct HtmlState {
+    bold: bool,
+    italic: bool,
+    block_style: BlockStyle,
+    quote_depth: usize,
+}
+
+fn normalize_styled(raw: &[StyledChar]) -> Vec<StyledChar> {
+    let mut out = Vec::with_capacity(raw.len());
+    let mut prev_space = true;
+    for &sc in raw {
+        if sc.ch == '\u{000B}' {
+            while out.last().is_some_and(|c: &StyledChar| c.ch == ' ') {
                 out.pop();
             }
-            out.push('\n');
+            out.push(StyledChar {
+                ch: '\n',
+                bold: false,
+                italic: false,
+            });
             prev_space = true;
-        } else if ch.is_whitespace() {
-            if !out.is_empty() && !prev_space {
-                out.push(' ');
+        } else if sc.ch.is_whitespace() {
+            if !out.is_empty() && !prev_space && !matches!(out.last().map(|c| c.ch), Some('\n')) {
+                out.push(StyledChar {
+                    ch: ' ',
+                    bold: false,
+                    italic: false,
+                });
+                prev_space = true;
             }
-            prev_space = true;
         } else {
-            out.push(ch);
+            out.push(sc);
             prev_space = false;
         }
     }
-    out.trim().to_string()
+    while out.last().is_some_and(|c| c.ch.is_whitespace()) {
+        out.pop();
+    }
+    out
 }
 
-fn flush_html_block(blocks: &mut Vec<Block>, buffer: &mut String, kind: BlockKind) {
-    let normalized = normalize_html_text(buffer);
-    buffer.clear();
-    if !normalized.is_empty() {
-        blocks.push(Block {
-            kind,
-            text: normalized,
+fn styled_to_block(normalized: &[StyledChar], kind: BlockKind, style: BlockStyle) -> Option<Block> {
+    if normalized.is_empty() {
+        return None;
+    }
+    let mut text = String::with_capacity(normalized.len());
+    let mut emphasis = Vec::new();
+    let mut run: Option<(usize, bool, bool)> = None;
+    let mut char_index = 0usize;
+    for sc in normalized {
+        let bold = sc.bold;
+        let italic = sc.italic;
+        if bold || italic {
+            match run {
+                Some((start, run_bold, run_italic)) if run_bold == bold && run_italic == italic => {
+                    let _ = start;
+                }
+                Some((start, run_bold, run_italic)) => {
+                    emphasis.push(StyleRange {
+                        start,
+                        end: char_index,
+                        bold: run_bold,
+                        italic: run_italic,
+                    });
+                    run = Some((char_index, bold, italic));
+                }
+                None => run = Some((char_index, bold, italic)),
+            }
+        } else if let Some((start, run_bold, run_italic)) = run.take() {
+            emphasis.push(StyleRange {
+                start,
+                end: char_index,
+                bold: run_bold,
+                italic: run_italic,
+            });
+        }
+        text.push(sc.ch);
+        char_index += 1;
+    }
+    if let Some((start, bold, italic)) = run {
+        emphasis.push(StyleRange {
+            start,
+            end: char_index,
+            bold,
+            italic,
         });
+    }
+    Some(Block {
+        kind,
+        text,
+        style,
+        emphasis,
+        image: None,
+    })
+}
+
+fn parse_style_attr(raw: &str) -> (Option<bool>, Option<bool>, Option<TextAlign>) {
+    let mut bold = None;
+    let mut italic = None;
+    let mut align = None;
+    for declaration in raw.split(';') {
+        let Some((property, value)) = declaration.split_once(':') else {
+            continue;
+        };
+        let property = property.trim().to_ascii_lowercase();
+        let value = value.trim().to_ascii_lowercase();
+        match property.as_str() {
+            "font-weight" => {
+                if value == "bold"
+                    || value == "bolder"
+                    || value.parse::<u16>().is_ok_and(|v| v >= 600)
+                {
+                    bold = Some(true);
+                } else if value == "normal" || value == "lighter" {
+                    bold = Some(false);
+                }
+            }
+            "font-style" => {
+                if value.starts_with("italic") || value.starts_with("oblique") {
+                    italic = Some(true);
+                } else if value == "normal" {
+                    italic = Some(false);
+                }
+            }
+            "text-align" => {
+                align = match value.as_str() {
+                    "center" => Some(TextAlign::Center),
+                    "right" => Some(TextAlign::Right),
+                    "left" | "justify" | "start" | "end" => Some(TextAlign::Left),
+                    _ => None,
+                };
+            }
+            _ => {}
+        }
+    }
+    (bold, italic, align)
+}
+
+fn apply_block_attr(style: &mut BlockStyle, attrs: &[(String, String)]) {
+    if let Some(raw) = attr(attrs, "style") {
+        let (bold, italic, align) = parse_style_attr(raw);
+        if let Some(bold) = bold {
+            style.bold = bold;
+        }
+        if let Some(italic) = italic {
+            style.italic = italic;
+        }
+        if let Some(align) = align {
+            style.align = align;
+        }
+    }
+    if let Some(align) = attr(attrs, "align") {
+        style.align = match align.to_ascii_lowercase().as_str() {
+            "center" => TextAlign::Center,
+            "right" => TextAlign::Right,
+            _ => TextAlign::Left,
+        };
     }
 }
 
-/// Extract ordered reading blocks from XHTML/HTML, ignoring scripts/styles
-/// and keeping headings and line breaks.
-pub fn extract_html_blocks(markup: &str) -> Vec<Block> {
-    let mut blocks = Vec::new();
-    let mut buffer = String::new();
-    let mut kind = BlockKind::Paragraph;
-    let mut skip_until_end: Option<String> = None;
+struct HtmlExtractor<'a> {
+    blocks: Vec<Block>,
+    buffer: Vec<StyledChar>,
+    kind: BlockKind,
+    state: HtmlState,
+    stack: Vec<(String, HtmlState)>,
+    skip_until_end: Option<String>,
+    resolve_image: &'a mut dyn FnMut(&str) -> Option<ImageData>,
+}
 
-    for event in tokenize(markup) {
-        match event {
-            MarkupEvent::Start {
-                name, self_closing, ..
-            } => {
-                if let Some(skip_name) = &skip_until_end {
-                    if name == *skip_name && self_closing {
-                        skip_until_end = None;
+impl<'a> HtmlExtractor<'a> {
+    fn flush(&mut self) {
+        let normalized = normalize_styled(&self.buffer);
+        self.buffer.clear();
+        if let Some(block) = styled_to_block(&normalized, self.kind, self.state.block_style) {
+            self.blocks.push(block);
+        }
+        self.kind = BlockKind::Paragraph;
+        self.state.block_style = BlockStyle {
+            quote: self.state.quote_depth > 0,
+            ..BlockStyle::default()
+        };
+    }
+
+    fn handle_start(&mut self, name: &str, attrs: &[(String, String)], self_closing: bool) {
+        if let Some(skip_name) = &self.skip_until_end {
+            if name == skip_name && self_closing {
+                self.skip_until_end = None;
+            }
+            return;
+        }
+        if matches!(name, "script" | "style" | "head") {
+            if !self_closing {
+                self.skip_until_end = Some(name.to_string());
+            }
+            return;
+        }
+        if name == "img" {
+            self.handle_image(attrs);
+            return;
+        }
+        if name == "br" {
+            self.buffer.push(StyledChar {
+                ch: '\u{000B}',
+                bold: false,
+                italic: false,
+            });
+            return;
+        }
+        if matches!(
+            name,
+            "meta"
+                | "link"
+                | "base"
+                | "input"
+                | "area"
+                | "embed"
+                | "param"
+                | "source"
+                | "track"
+                | "wbr"
+        ) {
+            return;
+        }
+        if self_closing {
+            match name {
+                "br" => self.buffer.push(StyledChar {
+                    ch: '\u{000B}',
+                    bold: false,
+                    italic: false,
+                }),
+                "img" => self.handle_image(attrs),
+                _ => {}
+            }
+            return;
+        }
+        self.stack.push((name.to_string(), self.state));
+        match name {
+            "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
+                self.flush();
+                let level = name[1..].parse::<u8>().unwrap_or(1).clamp(1, 6);
+                self.kind = BlockKind::Heading(level);
+                self.state.block_style = BlockStyle {
+                    quote: self.state.quote_depth > 0,
+                    ..BlockStyle::default()
+                };
+                apply_block_attr(&mut self.state.block_style, attrs);
+            }
+            "blockquote" => {
+                self.flush();
+                self.state.quote_depth += 1;
+                self.state.block_style = BlockStyle {
+                    quote: true,
+                    ..BlockStyle::default()
+                };
+                apply_block_attr(&mut self.state.block_style, attrs);
+            }
+            "li" => {
+                self.flush();
+                self.kind = BlockKind::Paragraph;
+                self.state.block_style = BlockStyle {
+                    quote: self.state.quote_depth > 0,
+                    ..BlockStyle::default()
+                };
+                let style = StyledChar {
+                    ch: '•',
+                    bold: self.state.bold,
+                    italic: self.state.italic,
+                };
+                self.buffer.push(style);
+                self.buffer.push(StyledChar {
+                    ch: ' ',
+                    bold: false,
+                    italic: false,
+                });
+            }
+            "br" => self.buffer.push(StyledChar {
+                ch: '\u{000B}',
+                bold: false,
+                italic: false,
+            }),
+            "img" => self.handle_image(attrs),
+            "em" | "i" => self.state.italic = true,
+            "strong" | "b" => self.state.bold = true,
+            "span" | "p" | "div" | "section" | "article" | "header" | "footer" | "main"
+            | "aside" | "table" | "tr" | "ul" | "ol" | "pre" => {
+                if is_block_tag(name) {
+                    self.flush();
+                    self.kind = BlockKind::Paragraph;
+                    self.state.block_style = BlockStyle {
+                        quote: self.state.quote_depth > 0,
+                        ..BlockStyle::default()
+                    };
+                    apply_block_attr(&mut self.state.block_style, attrs);
+                } else if let Some(raw) = attr(attrs, "style") {
+                    let (bold, italic, _) = parse_style_attr(raw);
+                    if let Some(bold) = bold {
+                        self.state.bold = bold;
                     }
-                    continue;
-                }
-                if matches!(name.as_str(), "script" | "style" | "head") {
-                    if !self_closing {
-                        skip_until_end = Some(name);
+                    if let Some(italic) = italic {
+                        self.state.italic = italic;
                     }
-                    continue;
-                }
-                match name.as_str() {
-                    "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
-                        flush_html_block(&mut blocks, &mut buffer, kind);
-                        let level = name[1..].parse::<u8>().unwrap_or(1).clamp(1, 6);
-                        kind = BlockKind::Heading(level);
-                    }
-                    "li" => {
-                        flush_html_block(&mut blocks, &mut buffer, kind);
-                        kind = BlockKind::Paragraph;
-                        buffer.push_str("• ");
-                    }
-                    "br" => {
-                        buffer.push('\u{000B}');
-                    }
-                    other if is_block_tag(other) => {
-                        flush_html_block(&mut blocks, &mut buffer, kind);
-                        kind = BlockKind::Paragraph;
-                    }
-                    _ => {}
                 }
             }
-            MarkupEvent::End { name } => {
-                if let Some(skip_name) = &skip_until_end {
-                    if *skip_name == name {
-                        skip_until_end = None;
-                    }
-                    continue;
-                }
-                if is_block_tag(&name) {
-                    flush_html_block(&mut blocks, &mut buffer, kind);
-                    kind = BlockKind::Paragraph;
-                }
+            other if is_block_tag(other) => {
+                self.flush();
+                self.kind = BlockKind::Paragraph;
+                self.state.block_style = BlockStyle {
+                    quote: self.state.quote_depth > 0,
+                    ..BlockStyle::default()
+                };
+                apply_block_attr(&mut self.state.block_style, attrs);
             }
-            MarkupEvent::Text(text) => {
-                if skip_until_end.is_none() {
-                    buffer.push_str(&text);
+            _ => {
+                if let Some(raw) = attr(attrs, "style") {
+                    let (bold, italic, _) = parse_style_attr(raw);
+                    if let Some(bold) = bold {
+                        self.state.bold = bold;
+                    }
+                    if let Some(italic) = italic {
+                        self.state.italic = italic;
+                    }
                 }
             }
         }
     }
-    flush_html_block(&mut blocks, &mut buffer, kind);
-    blocks
+
+    fn handle_image(&mut self, attrs: &[(String, String)]) {
+        self.flush();
+        let src = attr(attrs, "src").unwrap_or("");
+        let alt = attr(attrs, "alt").unwrap_or("").trim();
+        let image = if src.is_empty() {
+            None
+        } else {
+            (self.resolve_image)(src)
+        };
+        if let Some(image) = image {
+            self.blocks.push(Block {
+                kind: BlockKind::Image,
+                text: String::new(),
+                style: BlockStyle::default(),
+                emphasis: Vec::new(),
+                image: Some(image),
+            });
+        } else if !alt.is_empty() {
+            self.blocks
+                .push(Block::text_block(BlockKind::Paragraph, alt.to_string()));
+        }
+    }
+
+    fn handle_end(&mut self, name: &str) {
+        if let Some(skip_name) = &self.skip_until_end {
+            if *skip_name == name {
+                self.skip_until_end = None;
+            }
+            return;
+        }
+        if name == "img" {
+            return;
+        }
+        if name == "blockquote" || name == "li" || is_block_tag(name) {
+            self.flush();
+        }
+        if let Some(position) = self.stack.iter().rposition(|(open, _)| open == name) {
+            let (_, snapshot) = self.stack.remove(position);
+            self.stack.truncate(position);
+            self.state = snapshot;
+        }
+    }
+}
+
+/// Extract ordered reading blocks from XHTML/HTML with a resolver for
+/// `img[src]`. Keeps headings, lists, line breaks, basic inline emphasis,
+/// alignment, blockquotes and decoded images in document order.
+pub fn extract_html_blocks_with_images(
+    markup: &str,
+    resolve_image: &mut dyn FnMut(&str) -> Option<ImageData>,
+) -> Vec<Block> {
+    let mut extractor = HtmlExtractor {
+        blocks: Vec::new(),
+        buffer: Vec::new(),
+        kind: BlockKind::Paragraph,
+        state: HtmlState::default(),
+        stack: Vec::new(),
+        skip_until_end: None,
+        resolve_image,
+    };
+    for event in tokenize(markup) {
+        match event {
+            MarkupEvent::Start {
+                name,
+                attrs,
+                self_closing,
+            } => extractor.handle_start(&name, &attrs, self_closing),
+            MarkupEvent::End { name } => extractor.handle_end(&name),
+            MarkupEvent::Text(text) => {
+                if extractor.skip_until_end.is_none() {
+                    for ch in text.chars() {
+                        extractor.buffer.push(StyledChar {
+                            ch,
+                            bold: extractor.state.bold,
+                            italic: extractor.state.italic,
+                        });
+                    }
+                }
+            }
+        }
+    }
+    extractor.flush();
+    extractor.blocks
+}
+
+/// Extract ordered reading blocks from XHTML/HTML, ignoring scripts/styles
+/// and keeping headings, lists, basic emphasis and line breaks. Images are
+/// omitted unless a resolver is supplied via `extract_html_blocks_with_images`.
+pub fn extract_html_blocks(markup: &str) -> Vec<Block> {
+    extract_html_blocks_with_images(markup, &mut |_| None)
 }
 
 #[cfg(test)]
@@ -838,6 +1293,93 @@ mod tests {
             read_book_metadata("pagina.html").unwrap().format,
             BookFormat::Html
         );
+    }
+
+    #[test]
+    fn extracts_basic_styles_and_images_from_html() {
+        let png = {
+            let img = image::GrayImage::from_raw(2, 2, vec![0, 85, 170, 255]).unwrap();
+            let mut out = Vec::new();
+            image::DynamicImage::ImageLuma8(img)
+                .write_to(&mut Cursor::new(&mut out), image::ImageFormat::Png)
+                .unwrap();
+            out
+        };
+        let html = r#"<html><body>
+            <p>Hola <em>mundo</em> <strong>fuerte</strong></p>
+            <p style="text-align:center; font-weight:bold">Centro</p>
+            <blockquote>Cita</blockquote>
+            <img src="pixel.png" alt="pixel"/>
+        </body></html>"#;
+        let blocks = extract_html_blocks_with_images(html, &mut |src| {
+            (src == "pixel.png").then(|| decode_image(&png)).flatten()
+        });
+        assert_eq!(blocks.len(), 4);
+        assert_eq!(blocks[0].text, "Hola mundo fuerte");
+        assert_eq!(blocks[0].emphasis.len(), 2);
+        assert!(blocks[0].emphasis[0].italic);
+        assert!(blocks[0].emphasis[1].bold);
+        assert_eq!(blocks[1].style.align, TextAlign::Center);
+        assert!(blocks[1].style.bold);
+        assert!(blocks[2].style.quote);
+        assert_eq!(blocks[3].kind, BlockKind::Image);
+        let img = blocks[3].image.as_ref().unwrap();
+        assert_eq!((img.width, img.height), (2, 2));
+        assert_eq!(img.gray, vec![0, 85, 170, 255]);
+    }
+
+    #[test]
+    fn reads_images_from_epub_spine() {
+        use std::io::Write;
+        use zip::write::SimpleFileOptions;
+        use zip::ZipWriter;
+        let png = {
+            let img = image::GrayImage::from_raw(2, 2, vec![10, 20, 30, 40]).unwrap();
+            let mut out = Vec::new();
+            image::DynamicImage::ImageLuma8(img)
+                .write_to(&mut Cursor::new(&mut out), image::ImageFormat::Png)
+                .unwrap();
+            out
+        };
+        let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
+        let options = SimpleFileOptions::default();
+        writer
+            .start_file("META-INF/container.xml", options)
+            .unwrap();
+        writer
+            .write_all(
+                br#"<?xml version="1.0"?><container><rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>"#,
+            )
+            .unwrap();
+        writer.start_file("OEBPS/content.opf", options).unwrap();
+        writer
+            .write_all(
+                br#"<package><metadata><title>Con imagen</title></metadata><manifest>
+                <item id="ch1" href="text/ch1.xhtml" media-type="application/xhtml+xml"/>
+                <item id="pic" href="images/pixel.png" media-type="image/png"/>
+                </manifest><spine><itemref idref="ch1"/></spine></package>"#,
+            )
+            .unwrap();
+        writer.start_file("OEBPS/text/ch1.xhtml", options).unwrap();
+        writer
+            .write_all(
+                br#"<html><body><h1>Cap</h1><p>Texto <em>clave</em>.</p><img src="../images/pixel.png"/></body></html>"#,
+            )
+            .unwrap();
+        writer
+            .start_file("OEBPS/images/pixel.png", options)
+            .unwrap();
+        writer.write_all(&png).unwrap();
+        let archive = writer.finish().unwrap().into_inner();
+        let book = open_book_bytes("imagen.epub", &archive).unwrap();
+        assert_eq!(book.blocks.len(), 3);
+        assert_eq!(book.blocks[0].kind, BlockKind::Heading(1));
+        assert_eq!(book.blocks[1].text, "Texto clave.");
+        assert!(book.blocks[1].emphasis[0].italic);
+        assert_eq!(book.blocks[2].kind, BlockKind::Image);
+        let image = book.blocks[2].image.as_ref().unwrap();
+        assert_eq!((image.width, image.height), (2, 2));
+        assert_eq!(image.gray, vec![10, 20, 30, 40]);
     }
 
     #[test]
