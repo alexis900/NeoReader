@@ -36,7 +36,7 @@
 - [x] CLI de snapshots y pruebas; 2 tests de flujo de la aplicación.
 - [x] Binario estático ARMv7 `neoreader` compilado para Kindle PaperWhite 5.
 
-## Próximos pasos (post-0.11.1)
+## Próximos pasos (post-0.12.0)
 
 - [ ] Verificación en Kindle despierto: ejecutar `neoreader --once` y capturar
   evidencia del framebuffer/evdev reales.
@@ -62,7 +62,7 @@
 - [x] Vista Lista (5/página) y Rejilla 3×3 (9/página).
 - [x] Portada real EPUB3/EPUB2 con `read_book_cover`, caché perezosa y
   visualización en Biblioteca y carrusel de Home.
-- [x] 47 tests en el workspace.
+- [x] 49 tests en el workspace.
 
 ## Lector avanzado (completado)
 
@@ -104,6 +104,8 @@
   rápidos.
 - [x] Release **0.11.1**: icono de **avión** propio para Modo avión y
   indicadores de red solo con icono (sin texto) junto a la batería.
+- [x] Release **0.12.0**: redes Wi-Fi guardadas visibles aunque no estén en el
+  escaneo (`Sin señal · Guardada`) con opción de olvidar.
 
 Ver `docs/engine.md`, `docs/app.md`,
 `docs/decisions/0002-motor-rust-desde-cero.md` y
