@@ -329,6 +329,7 @@ fn run() -> Result<(), String> {
                         request.password.as_deref(),
                         request.open,
                         request.known,
+                        &request.key_mgmt,
                     );
                     app.handle_wifi_connect_result(&request.ssid, result);
                 }
