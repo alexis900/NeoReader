@@ -1,8 +1,8 @@
-# NeoReader autónomo 0.4.0
+# NeoReader autónomo 0.5.0
 
-`neoreader-app` v0.4.0 es la aplicación autónoma de NeoReader para
+`neoreader-app` v0.5.0 es la aplicación autónoma de NeoReader para
 Kindle: no carga Lua, no usa módulos de KOReader, no lee sus ajustes ni
-escribe en sus directorios. Usa el motor Rust `neoreader-engine 0.4.0` y pinta
+escribe en sus directorios. Usa el motor Rust `neoreader-engine 0.5.0` y pinta
 su propia interfaz directamente en el framebuffer.
 
 ## Estructura
@@ -36,9 +36,17 @@ app/
   anterior/siguiente, contador `página / total`, fila centrada cuando hay
   menos de 3 libros y apertura directa al tocar una portada).
 - **Biblioteca:** escaneo propio de `.txt`, `.html`, `.htm`, `.xhtml` y
-  `.epub` con metadatos reales (título/autor/formato) y **miniaturas de portada
-  generadas** (lomo, icono, título envuelto y formato); paginación de 5 libros
-  por página con autor y progreso.
+  `.epub` con metadatos reales (título/autor/formato) y **portada real del
+  EPUB** (EPUB3 `cover-image`, EPUB2 `<meta name="cover">` o respaldo `cover`)
+  con caché perezosa; si no hay portada real se mantiene la miniatura generada
+  (lomo, icono, título envuelto y formato).
+  - Barra de herramientas con **Orden: Título / Autor / Progreso / Fecha**,
+    **Vista: Lista / Rejilla** y **Filtrar**.
+  - **Lista:** 5 libros por página; **Rejilla:** 3×3, 9 libros por página.
+  - **Filtro en vivo:** pantalla propia con teclado móvil ES/EN reutilizado,
+    recuento de resultados, Limpiar y filtro conservado al volver a la lista.
+  - Portada real también en el **carrusel de Home**; preferencias
+    `library_sort` y `library_view` persistidas en `settings.tsv`.
 - **Lector:** página renderizada por `neoreader-engine`, botones Biblioteca,
   **Índice** (TOC con salto a capítulo y paginación), **Buscar** (teclado
   virtual estilo móvil con Mayús, tecla `?123`/`ABC` para símbolos y acentos,
@@ -226,13 +234,14 @@ interactivo abierto.
 
 ## Verificación
 
-- `cargo test --workspace`: 39 tests (28 del motor + 11 de la aplicación).
+- `cargo test --workspace`: 40 tests (28 del motor + 12 de la aplicación).
 - `cargo clippy --workspace --all-targets -- -D warnings`: correcto.
 - `cargo fmt --all --check`: correcto.
 - Snapshots de host y Kindle verificados en 1236 × 1648: Home (con carrusel de
   portadas de 1, 2 y 3 libros y paginación), Biblioteca, Lector página 1/2
   (progreso, marcador, subrayado, búsqueda resaltada), Marcadores, Ajustes
-  (claro, noche, Pantalla E-Ink y Texto con perfiles/fuentes) y HTML rico con
+  (claro, noche, Pantalla E-Ink y Texto con perfiles/fuentes), Biblioteca en
+  lista/rejilla con portada real, filtro en vivo con teclado y HTML rico con
   imagen, cursiva, negrita, centrado, cita y texto justificado; los PGM de
   Ajustes coinciden píxel a píxel entre x86_64 y ARMv7.
 - i18n: catálogos JSON ES/EN, cambio de idioma en Sistema y snapshots de Home
@@ -251,8 +260,8 @@ interactivo abierto.
 ## Próximos pasos
 
 - Selección libre de texto dentro de un párrafo (rango de caracteres).
-- Búsqueda/filtro y ordenación en la Biblioteca.
-- Portada real del EPUB (PNG/JPEG) combinada con la miniatura generada.
+- Búsqueda/filtro y ordenación en la Biblioteca (hecho en 0.5.0).
+- Portada real del EPUB combinada con la miniatura generada (hecho en 0.5.0).
 - Selección de páginas según E-Ink y suspensión profunda.
 - CSS externo de EPUB y estilos por clase.
 - Gestión de energía/suspensión propia para uso diario sin KOReader.

@@ -36,7 +36,7 @@
 - [x] CLI de snapshots y pruebas; 2 tests de flujo de la aplicación.
 - [x] Binario estático ARMv7 `neoreader` compilado para Kindle PaperWhite 5.
 
-## Próximos pasos (post-0.4.0)
+## Próximos pasos (post-0.5.0)
 
 - [ ] Verificación en Kindle despierto: ejecutar `neoreader --once` y capturar
   evidencia del framebuffer/evdev reales.
@@ -55,6 +55,15 @@
   (`neoreader-engine bench`).
 - [ ] Endurecimiento con corpus más amplio de EPUB reales.
 
+## Biblioteca completa (completada)
+
+- [x] Ordenación por título, autor, progreso y fecha con persistencia.
+- [x] Filtro/búsqueda en vivo con teclado móvil ES/EN.
+- [x] Vista Lista (5/página) y Rejilla 3×3 (9/página).
+- [x] Portada real EPUB3/EPUB2 con `read_book_cover`, caché perezosa y
+  visualización en Biblioteca y carrusel de Home.
+- [x] 40 tests en el workspace.
+
 ## Lector avanzado (completado)
 
 - [x] Carrusel de portadas en Home, 3 libros por página con flechas y apertura
@@ -70,6 +79,8 @@
   `CHANGELOG.md` fechado y ADR 0004 de versionado y release.
 - [x] Release **0.4.0**: EPUB/HTML rico, imágenes, estilos básicos, familias
   Sans/Serif/Mono, perfiles de lectura, justificación, sangría y espaciado.
+- [x] Release **0.5.0**: Biblioteca completa con orden (título/autor/progreso/
+  fecha), filtro en vivo, vista lista/rejilla y portada real EPUB con caché.
 
 Ver `docs/engine.md`, `docs/app.md`,
 `docs/decisions/0002-motor-rust-desde-cero.md` y

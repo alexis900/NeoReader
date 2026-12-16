@@ -150,10 +150,28 @@ oscuro persistido, sin pasar por KOReader.
 - Corpus mínimo de EPUB con imagen PNG generado en tests (`reads_images_from_epub_spine`).
 - `Cargo.lock` con `neoreader-app` y `neoreader-engine` en `0.4.0`.
 
+## Release 0.5.0 (verificación posterior)
+
+- Binario desplegado: `/mnt/us/neoreader/neoreader`, SHA-256
+  `f3ee48248c1c87bd241a81acfe723550eebf113a6e6086bee53d0f9a0cfd3d28`.
+- `neoreader --version` en el Kindle responde `neoreader 0.5.0`.
+- App activa PID `30344`; Dropbear propio PID `30368` en `10.0.1.31:2222`.
+- Snapshots ARM en `/mnt/us/neoreader/verify-050/` (1236 × 1648):
+  - `home-cover.pgm`: carrusel de Home con portada real EPUB visible y libro
+    extra; 0 píxeles de diferencia con el host ignorando la zona de batería.
+  - `filter.pgm`: pantalla **Filtrar biblioteca** con teclado móvil, consulta
+    `alf` y un resultado; 0 píxeles de diferencia con el host ignorando la
+    batería.
+  - `list.pgm` y `grid.pgm`: Biblioteca en lista y rejilla 3×3 con portada
+    real; todas las diferencias con el host son el texto de la ruta de
+    biblioteca (los PGM usan `verify-050/lib` en el Kindle y
+    `/tmp/opencode/library/lib` en el host), sin diferencias de layout.
+- Portada real EPUB3/EPUB2 y caché perezosa cubiertas por tests; 40 tests OK.
+
 ## Pruebas
 
 ```text
 cargo fmt --all --check                                OK
 cargo clippy --workspace --all-targets -- -D warnings  OK
-cargo test --workspace                                 39 tests OK
+cargo test --workspace                                 40 tests OK
 ```

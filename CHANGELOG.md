@@ -6,6 +6,28 @@ Todas las versiones notables se documentan aquí. El formato sigue
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-16
+
+### Added
+
+- **Biblioteca completa**:
+  - **Ordenación** por **Título**, **Autor**, **Progreso** y **Fecha** de
+    modificación, con ciclado desde la barra de herramientas y persistencia
+    (`library_sort`).
+  - **Filtro/búsqueda en vivo** dentro de la biblioteca con pantalla propia,
+    teclado móvil reutilizado ES/EN, recuento de resultados, botón Limpiar y
+    conservación del filtro al volver a la lista.
+  - **Vista Lista y Rejilla** (`library_view`): 5 libros por página en lista y
+    9 en rejilla 3×3, con portada, título, autor, formato/progreso y apertura
+    directa.
+  - **Portada real del EPUB**: el motor añade `read_book_cover(path)` y
+    resuelve EPUB3 (`properties="cover-image"`), EPUB2 (`<meta name="cover">`)
+    y respaldo por id/href `cover`; la app cachea las portadas de forma
+    perezosa y las muestra en Biblioteca (lista/rejilla) y en el carrusel de
+    Home. Si no hay portada real se mantiene la portada generada.
+  - `LibraryEntry` incluye `modified` (fecha de modificación) y
+    `read_book_cover` se exporta desde el motor.
+
 ## [0.4.0] - 2026-12-16
 
 ### Added
