@@ -1,8 +1,8 @@
-# NeoReader autónomo 0.11.0
+# NeoReader autónomo 0.11.1
 
-`neoreader-app` v0.11.0 es la aplicación autónoma de NeoReader para
+`neoreader-app` v0.11.1 es la aplicación autónoma de NeoReader para
 Kindle: no carga Lua, no usa módulos de KOReader, no lee sus ajustes ni
-escribe en sus directorios. Usa el motor Rust `neoreader-engine 0.11.0` y pinta
+escribe en sus directorios. Usa el motor Rust `neoreader-engine 0.11.1` y pinta
 su propia interfaz directamente en el framebuffer.
 
 ## Estructura
@@ -48,12 +48,12 @@ app/
   y **carrusel de libros** con portadas generadas (3 por página, flechas
   anterior/siguiente, contador `página / total`, fila centrada cuando hay
   menos de 3 libros y apertura directa al tocar una portada). En la cabecera
-  muestra, junto a la batería, el estado de red: **Wi-Fi · SSID** si hay
-  conexión, **Wi-Fi sin conexión** si está activo pero sin enlace y **Modo
-  avión** (icono Wi-Fi tachado) cuando el Wi-Fi del Kindle está desactivado.
-  El mismo indicador acompaña a la batería en Biblioteca, filtro, Lector (icono
-  compacto), Índice, Búsqueda, Marcadores, Notas, editor de nota, Ajustes,
-  Ajustes rápidos y reposo.
+  muestra, junto a la batería y sin texto, el estado de red: **icono Wi-Fi** si
+  hay conexión, **Wi-Fi tachado** si está activo pero sin enlace e **icono de
+  avión** cuando el Wi-Fi del Kindle está desactivado (Modo avión). Los mismos
+  iconos acompañan a la batería en Biblioteca, filtro, Lector, Índice,
+  Búsqueda, Marcadores, Notas, editor de nota, Ajustes, Ajustes rápidos y
+  reposo.
 - **Biblioteca:** escaneo propio de `.txt`, `.html`, `.htm`, `.xhtml` y
   `.epub` con metadatos reales (título/autor/formato) y **portada real del
   EPUB** (EPUB3 `cover-image`, EPUB2 `<meta name="cover">` o respaldo `cover`)

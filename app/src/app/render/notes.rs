@@ -31,7 +31,7 @@ impl App {
         );
         self.draw_text(&mut bmp, &subtitle, MARGIN, 192, 24.0, false, 0);
         bmp.fill_rect(MARGIN, 216, content_w as u32, 2, 0);
-        self.draw_status_indicators(&mut bmp, PAGE_W - MARGIN, 44, false);
+        self.draw_status_indicators(&mut bmp, PAGE_W - MARGIN, 44);
 
         let highlights = self.highlights.get(&key).map(Vec::as_slice).unwrap_or(&[]);
         if highlights.is_empty() {
@@ -188,7 +188,7 @@ impl App {
             Action::CancelNoteEdit,
             targets,
         );
-        self.draw_status_indicators(&mut bmp, PAGE_W - MARGIN, 44, false);
+        self.draw_status_indicators(&mut bmp, PAGE_W - MARGIN, 44);
         self.draw_text(
             &mut bmp,
             self.t("notes.edit_title"),

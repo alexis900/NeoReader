@@ -18,7 +18,7 @@ impl App {
             Action::CloseQuickSettings,
             targets,
         );
-        self.draw_status_indicators(&mut bmp, PAGE_W - MARGIN, 44, false);
+        self.draw_status_indicators(&mut bmp, PAGE_W - MARGIN, 44);
         self.draw_text(&mut bmp, self.t("quick.title"), MARGIN, 136, 46.0, true, 0);
         bmp.fill_rect(MARGIN, 164, content_w as u32, 2, 0);
 
@@ -171,11 +171,7 @@ impl App {
             &mut bmp,
             airplane_rect,
             &airplane_label,
-            if self.wifi_status.enabled {
-                Icon::Wifi
-            } else {
-                Icon::WifiOff
-            },
+            Icon::Airplane,
             Action::ToggleAirplaneMode,
             targets,
         );

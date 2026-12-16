@@ -36,7 +36,7 @@ impl App {
             targets,
         );
         bmp.fill_rect(MARGIN, 176, content_w as u32, 2, 0);
-        self.draw_status_indicators(&mut bmp, PAGE_W - MARGIN - 240, 56, false);
+        self.draw_status_indicators(&mut bmp, PAGE_W - MARGIN - 240, 56);
 
         if self.entries.is_empty() {
             self.draw_text(
@@ -317,7 +317,7 @@ impl App {
             Action::CloseLibraryFilter,
             targets,
         );
-        self.draw_status_indicators(&mut bmp, PAGE_W - MARGIN, 22, false);
+        self.draw_status_indicators(&mut bmp, PAGE_W - MARGIN, 22);
         self.draw_text(
             &mut bmp,
             self.t("library.filter_title"),

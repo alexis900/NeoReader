@@ -131,7 +131,7 @@ impl App {
             Action::OpenQuickSettings,
             targets,
         );
-        self.draw_status_indicators(&mut bmp, PAGE_W - MARGIN, 22, true);
+        self.draw_status_indicators(&mut bmp, PAGE_W - MARGIN, 22);
 
         let top_bar_h = 88;
         let (left_action, right_action) = if self.settings.invert_touch_zones {
