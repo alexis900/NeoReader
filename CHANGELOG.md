@@ -6,6 +6,28 @@ Todas las versiones notables se documentan aquí. El formato sigue
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-16
+
+### Added
+
+- **Selector de redes Wi-Fi en NeoReader:** Ajustes → Red → Wi-Fi → **Redes
+  Wi-Fi**:
+  - escaneo real vía `com.lab126.wifid` (`scan`, `scanState`, `scanList`) con
+    SSID, señal 1–5, estado **Recordada / Protegida / Abierta**, deduplicado y
+    ordenado por señal;
+  - conexión de redes abiertas o ya guardadas mediante `cmConnect`;
+  - pantalla de **Contraseña Wi-Fi** con teclado móvil ES/EN, enmascarado,
+    Limpiar y validación mínima de 8 caracteres;
+  - creación de perfil en `wifid` con `createProfile` (PSK generada con
+    `wpa_passphrase`) y conexión `cmConnect`, con estado/errores y vuelta a la
+    página Wi-Fi;
+  - paginación de 5 redes por página, botón Actualizar y aviso si Wi-Fi está
+    desactivado con botón para activarlo.
+- `platform::wifi` añade `WifiNetwork`, `scan_networks()`, `connect()` y test de
+  parseo/deduplicación de `scanList`.
+- El estado/error de conexión se muestra en las pantallas Wi-Fi; la contraseña
+  no se guarda en `settings.tsv` (solo se entrega a `wifid`).
+
 ## [0.8.0] - 2026-12-16
 
 ### Added

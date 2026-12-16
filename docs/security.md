@@ -69,6 +69,10 @@ volver al estado anterior basta restaurar
   propio contenedor o junto al HTML local, nunca por red; se rechazan imágenes
   de más de 16 MP y se limitan a 1200 px de lado máximo antes de guardarse en
   memoria.
+- La contraseña de Wi-Fi se lee en memoria y se entrega a `wifid` (PSK mediante
+  `wpa_passphrase`/`createProfile`); NeoReader no la guarda en `settings.tsv`
+  ni la registra en logs. Los perfiles quedan gestionados por el sistema
+  Kindle y el selector solo actúa sobre la red local.
 - Cualquier integración de red futura se diseña y audita aparte.
 - Los logs no deben incluir rutas sensibles, tokens ni datos personales
   innecesarios.
