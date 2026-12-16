@@ -6,6 +6,32 @@ Todas las versiones notables se documentan aquí. El formato sigue
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-16
+
+### Fixed
+
+- **Entrada táctil bloqueada tras el slider:** `EvdevInput` conserva
+  `x`/`y`/`down`/`pending_move` entre llamadas a `wait_touch_timeout`; un toque
+  normal emite `Move` al pulsar y `Tap` al soltar, por lo que la UI sigue
+  respondiendo a toques y arrastres. Test de regresión press → move → release.
+
+## [0.7.0] - 2026-12-16
+
+### Added
+
+- **Slider táctil de luz frontal** en **Ajustes rápidos** y en **Ajustes →
+  Lectura**: barra de 0 al máximo (`24` en PaperWhite 5) con relleno y tirador,
+  tocable en cualquier punto para fijar el nivel y **arrastrable en vivo**.
+- **Entrada táctil con movimiento**: `EvdevInput` añade `TouchEvent::{Move,Tap}`
+  y `wait_touch_timeout`; el bucle principal coalesce eventos, actualiza la luz
+  y usa refresco parcial durante el arrastre en modo Automático.
+- `App::drag(x, y)` aplica el arrastre solo sobre controles deslizantes.
+
+### Changed
+
+- Sustituidos los botones `−` / `+` de luz frontal por el slider en el panel
+  rápido y en Ajustes → Lectura.
+
 ## [0.6.0] - 2026-12-16
 
 ### Added

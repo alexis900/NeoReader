@@ -1,4 +1,4 @@
-//! Standalone NeoReader application UI (v0.6.0).
+//! Standalone NeoReader application UI (v0.7.1).
 //!
 //! Independent from KOReader: own screen state, own library scan, own
 //! persistence, own UI painted with `neoreader-engine` primitives.
@@ -379,8 +379,7 @@ enum Action {
     BackToRoot,
     ToggleWifi,
     RefreshWifi,
-    LightDown,
-    LightUp,
+    SetLightLevel(u8),
     CycleSleepTimeout,
     SleepNow,
     ToggleTouchZones,
@@ -521,6 +520,7 @@ pub struct App {
     last_refresh_signature: Option<RefreshSignature>,
     last_refresh_full: bool,
     partial_refresh_streak: u32,
+    partial_next: bool,
     pub message: Option<String>,
 }
 
@@ -617,6 +617,7 @@ impl App {
             last_refresh_signature: None,
             last_refresh_full: true,
             partial_refresh_streak: 0,
+            partial_next: false,
             message: None,
         })
     }
@@ -1408,23 +1409,15 @@ impl App {
                 self.wifi_status = platform::wifi::status();
                 true
             }
-            Action::LightDown => {
-                let new_level = self.light_status.level.saturating_sub(2);
-                if new_level == self.light_status.level {
-                    return false;
-                }
-                self.light_status.level = new_level;
-                self.light_change = Some(new_level);
-                true
-            }
-            Action::LightUp => {
+            Action::SetLightLevel(level) => {
                 let max = self.light_status.max.max(1);
-                let new_level = self.light_status.level.saturating_add(2).min(max);
+                let new_level = level.min(max);
                 if new_level == self.light_status.level {
                     return false;
                 }
                 self.light_status.level = new_level;
                 self.light_change = Some(new_level);
+                self.partial_next = true;
                 true
             }
             Action::CycleSleepTimeout => {
@@ -1985,6 +1978,20 @@ impl App {
         }
     }
 
+    /// Update an active slider while a finger is dragged across it.
+    pub fn drag(&mut self, x: i32, y: i32) -> bool {
+        let is_slider = self
+            .hit_targets
+            .iter()
+            .rev()
+            .find(|target| target.rect.contains(x, y))
+            .is_some_and(|target| matches!(target.action, Action::SetLightLevel(_)));
+        if !is_slider {
+            return false;
+        }
+        self.tap(x, y)
+    }
+
     pub fn render(&mut self) -> Bitmap {
         if self.sleeping {
             self.hit_targets.clear();
@@ -2053,28 +2060,35 @@ impl App {
     fn update_refresh_plan(&mut self) {
         let current = self.refresh_signature();
         let previous = self.last_refresh_signature.as_ref();
-        let full = match self.settings.refresh_mode {
-            RefreshMode::Full => true,
-            RefreshMode::Partial => {
-                previous.is_none() || current.sleeping || previous.is_some_and(|prev| prev.sleeping)
-            }
-            RefreshMode::Auto => {
-                if current.sleeping || previous.is_some_and(|prev| prev.sleeping) {
-                    true
-                } else {
-                    let page_turn = previous.is_some_and(|prev| {
-                        prev.screen == Screen::Reader
-                            && current.screen == Screen::Reader
-                            && prev.overlay == 0
-                            && current.overlay == 0
-                            && match (&prev.reader, &current.reader) {
-                                (Some((prev_path, prev_page)), Some((path, page))) => {
-                                    prev_path == path && prev_page != page
+        let force_partial = std::mem::take(&mut self.partial_next);
+        let full = if force_partial && self.settings.refresh_mode != RefreshMode::Full {
+            false
+        } else {
+            match self.settings.refresh_mode {
+                RefreshMode::Full => true,
+                RefreshMode::Partial => {
+                    previous.is_none()
+                        || current.sleeping
+                        || previous.is_some_and(|prev| prev.sleeping)
+                }
+                RefreshMode::Auto => {
+                    if current.sleeping || previous.is_some_and(|prev| prev.sleeping) {
+                        true
+                    } else {
+                        let page_turn = previous.is_some_and(|prev| {
+                            prev.screen == Screen::Reader
+                                && current.screen == Screen::Reader
+                                && prev.overlay == 0
+                                && current.overlay == 0
+                                && match (&prev.reader, &current.reader) {
+                                    (Some((prev_path, prev_page)), Some((path, page))) => {
+                                        prev_path == path && prev_page != page
+                                    }
+                                    _ => false,
                                 }
-                                _ => false,
-                            }
-                    });
-                    !page_turn || self.partial_refresh_streak + 1 >= AUTO_FULL_REFRESH_EVERY
+                        });
+                        !page_turn || self.partial_refresh_streak + 1 >= AUTO_FULL_REFRESH_EVERY
+                    }
                 }
             }
         };
@@ -2362,6 +2376,56 @@ impl App {
             true,
             0,
         );
+    }
+
+    fn draw_light_slider(
+        &self,
+        bitmap: &mut Bitmap,
+        targets: &mut Vec<HitTarget>,
+        label_baseline: i32,
+    ) {
+        let content_w = PAGE_W - 2 * MARGIN;
+        let max = self.light_status.max.max(1);
+        let label = self.tf(
+            "settings.frontlight_level",
+            &[
+                &self.light_status.level.min(max).to_string(),
+                &max.to_string(),
+            ],
+        );
+        self.draw_text(bitmap, &label, MARGIN, label_baseline, 26.0, true, 0);
+        let track = Rect {
+            x: MARGIN,
+            y: label_baseline + 18,
+            w: content_w,
+            h: 72,
+        };
+        self.draw_frame(bitmap, track, 2, 0);
+        let inner_x = track.x + 4;
+        let inner_y = track.y + 4;
+        let inner_w = track.w - 8;
+        let inner_h = track.h - 8;
+        let level = self.light_status.level.min(max) as i32;
+        let fill_w = ((inner_w as f32) * (level as f32 / max as f32)).round() as i32;
+        if fill_w > 0 {
+            bitmap.fill_rect(inner_x, inner_y, fill_w as u32, inner_h as u32, 0);
+        }
+        let knob_x = (inner_x + fill_w - 7).clamp(inner_x, inner_x + inner_w - 14);
+        bitmap.fill_rect(knob_x, track.y - 8, 14, (track.h + 16) as u32, 0);
+        let segments = max as i32 + 1;
+        for index in 0..segments {
+            let x0 = track.x + track.w * index / segments;
+            let x1 = track.x + track.w * (index + 1) / segments;
+            targets.push(HitTarget {
+                rect: Rect {
+                    x: x0,
+                    y: track.y - 10,
+                    w: (x1 - x0).max(1),
+                    h: track.h + 20,
+                },
+                action: Action::SetLightLevel(index as u8),
+            });
+        }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -3192,51 +3256,7 @@ impl App {
         bmp.fill_rect(MARGIN, 164, content_w as u32, 2, 0);
 
         self.draw_section_title(&mut bmp, Icon::Sun, self.t("settings.frontlight"), 220);
-        let light_y = 242;
-        let light_h = 120;
-        let side = 168;
-        let gap = 18;
-        let minus_rect = Rect {
-            x: MARGIN,
-            y: light_y,
-            w: side,
-            h: light_h,
-        };
-        self.draw_icon_only_button(
-            &mut bmp,
-            minus_rect,
-            Icon::Minus,
-            Action::LightDown,
-            targets,
-        );
-        let level_rect = Rect {
-            x: MARGIN + side + gap,
-            y: light_y,
-            w: content_w - 2 * (side + gap),
-            h: light_h,
-        };
-        self.draw_frame(&mut bmp, level_rect, 2, 0);
-        self.draw_text_centered(
-            &mut bmp,
-            &self.tf(
-                "settings.frontlight_level",
-                &[
-                    &self.light_status.level.to_string(),
-                    &self.light_status.max.to_string(),
-                ],
-            ),
-            level_rect,
-            32.0,
-            true,
-            0,
-        );
-        let plus_rect = Rect {
-            x: PAGE_W - MARGIN - side,
-            y: light_y,
-            w: side,
-            h: light_h,
-        };
-        self.draw_icon_only_button(&mut bmp, plus_rect, Icon::Plus, Action::LightUp, targets);
+        self.draw_light_slider(&mut bmp, targets, 254);
 
         self.draw_section_title(&mut bmp, Icon::Eye, self.t("quick.display"), 420);
         let night_rect = Rect {
@@ -4640,57 +4660,7 @@ impl App {
                         self.t("settings.frontlight"),
                         850,
                     );
-                    let light_y = 868;
-                    let light_h = 100;
-                    let side = 176;
-                    let gap = 18;
-                    let minus_rect = Rect {
-                        x: MARGIN,
-                        y: light_y,
-                        w: side,
-                        h: light_h,
-                    };
-                    self.draw_icon_only_button(
-                        &mut bmp,
-                        minus_rect,
-                        Icon::Minus,
-                        Action::LightDown,
-                        targets,
-                    );
-                    let level_rect = Rect {
-                        x: MARGIN + side + gap,
-                        y: light_y,
-                        w: content_w - 2 * (side + gap),
-                        h: light_h,
-                    };
-                    self.draw_frame(&mut bmp, level_rect, 2, 0);
-                    self.draw_text_centered(
-                        &mut bmp,
-                        &self.tf(
-                            "settings.frontlight_level",
-                            &[
-                                &self.light_status.level.to_string(),
-                                &self.light_status.max.to_string(),
-                            ],
-                        ),
-                        level_rect,
-                        32.0,
-                        true,
-                        0,
-                    );
-                    let plus_rect = Rect {
-                        x: PAGE_W - MARGIN - side,
-                        y: light_y,
-                        w: side,
-                        h: light_h,
-                    };
-                    self.draw_icon_only_button(
-                        &mut bmp,
-                        plus_rect,
-                        Icon::Plus,
-                        Action::LightUp,
-                        targets,
-                    );
+                    self.draw_light_slider(&mut bmp, targets, 888);
 
                     self.draw_section_title(
                         &mut bmp,
@@ -5786,6 +5756,12 @@ mod tests {
         fs::copy(source, dir.join(name)).unwrap();
     }
 
+    fn light_slider_x(level: u8, max: u8) -> i32 {
+        let max = max.max(1) as i32;
+        let level = (level as i32).min(max);
+        MARGIN + (2 * level + 1) * (PAGE_W - 2 * MARGIN) / (2 * (max + 1))
+    }
+
     #[test]
     fn home_scan_open_turn_page_and_persist() {
         let root = temp_dir("flow");
@@ -6150,7 +6126,7 @@ mod tests {
         let light_max = app.light_status().max;
         let light_expected = light_before.saturating_add(2).min(light_max);
         if light_expected != light_before {
-            assert!(app.tap(1076, 918));
+            assert!(app.tap(light_slider_x(light_expected, light_max), 942));
             assert_eq!(app.light_status().level, light_expected);
             assert_eq!(app.take_light_change(), Some(light_expected));
         }
@@ -6537,11 +6513,18 @@ mod tests {
 
         let before_level = app.light_status().level;
         let max = app.light_status().max;
-        let expected = before_level.saturating_add(2).min(max);
+        let expected = before_level.saturating_add(4).min(max);
         if expected != before_level {
-            assert!(app.tap(1080, 302));
+            assert!(app.drag(light_slider_x(expected, max), 308));
             assert_eq!(app.light_status().level, expected);
             assert_eq!(app.take_light_change(), Some(expected));
+            let _ = app.render();
+            assert!(!app.last_refresh_full(), "slider drag uses partial refresh");
+            let previous = expected;
+            let next = if previous > 0 { previous - 1 } else { 1 };
+            assert!(app.tap(light_slider_x(next, max), 308));
+            assert_eq!(app.light_status().level, next);
+            assert_eq!(app.take_light_change(), Some(next));
             let _ = app.render();
         }
 

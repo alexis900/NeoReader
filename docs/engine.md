@@ -1,11 +1,13 @@
-# Motor de lectura Rust 0.6.0
+# Motor de lectura Rust 0.7.1
 
 `neoreader-engine` es el motor propio de NeoReader: lectura, maquetación,
 paginación y render de páginas en Rust, sin KOReader, crengine, MuPDF ni
 FreeType. La versión 0.5.0 añadió sobre 0.4.0 la extracción de portadas EPUB
 para la Biblioteca (EPUB3/EPUB2/respaldo) reutilizando el decodificador de
-imágenes existente; 0.5.1 aportó CI y toolchain fijada, y 0.6.0 añade el panel
-de ajustes rápidos en la app sin cambios de API del motor.
+imágenes existente; 0.5.1 aportó CI y toolchain fijada, 0.6.0 añadió el panel
+de ajustes rápidos en la app, 0.7.0 el slider táctil de luz frontal con
+eventos de arrastre y 0.7.1 corrigió la conservación del estado táctil en
+`EvdevInput`, sin cambios de API del motor.
 
 ## Novedades 0.5.0 respecto a 0.4.0
 
@@ -160,12 +162,13 @@ cargo test --workspace
 ```
 
 - Motor: 22 tests unitarios + 6 de integración = 28.
-- Aplicación: 13 tests de flujo (Home con carrusel de portadas → Biblioteca →
-  Lector → página, TOC, búsqueda con teclado ES/EN, marcadores, progreso,
-  subrayados, caché de páginas, política de refresco E-Ink, perfiles y ajustes
-  de tipografía, orden/filtro/rejilla/portadas de Biblioteca, ajustes rápidos
-  del lector, persistencia y reapertura).
-- Total workspace: 41 tests, clippy `-D warnings` y formato limpios.
+- Aplicación: 14 tests de flujo y entrada (Home con carrusel de portadas →
+  Biblioteca → Lector → página, TOC, búsqueda con teclado ES/EN, marcadores,
+  progreso, subrayados, caché de páginas, política de refresco E-Ink, perfiles
+  y ajustes de tipografía, orden/filtro/rejilla/portadas de Biblioteca, ajustes
+  rápidos del lector, slider/arrastre, estado táctil evdev, persistencia y
+  reapertura).
+- Total workspace: 42 tests, clippy `-D warnings` y formato limpios.
 - Ebook de ejemplo: 3 entradas TOC, búsqueda "rust", 14 bloques, 299 palabras,
   2 páginas en 1236 × 1648.
 - Verificado en Kindle con KOReader ausente de sus rutas activas; detalle en
@@ -184,8 +187,8 @@ CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_LINKER="$RLD" \
 
 Salidas estáticas:
 
-- `neoreader` (`neoreader-app 0.6.0`) — app autónoma.
-- `neoreader-engine` (`neoreader-engine 0.6.0`) — CLI del motor.
+- `neoreader` (`neoreader-app 0.7.1`) — app autónoma.
+- `neoreader-engine` (`neoreader-engine 0.7.1`) — CLI del motor.
 
 ## Próximos hitos del motor
 
