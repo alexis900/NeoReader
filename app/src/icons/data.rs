@@ -189,6 +189,30 @@ const WIFI_OFF: &[Element] = &[
     Element::Dot { cx: 8.0, cy: 12.5 },
     Element::Line(2.75, 2.75, 13.25, 13.25),
 ];
+const AIRPLANE_PTS: &[(f32, f32)] = &[
+    (8.0, 1.4),
+    (9.0, 2.9),
+    (9.0, 5.9),
+    (14.5, 8.9),
+    (14.5, 10.5),
+    (9.0, 8.5),
+    (9.0, 12.4),
+    (11.0, 13.9),
+    (11.0, 15.0),
+    (8.0, 14.0),
+    (5.0, 15.0),
+    (5.0, 13.9),
+    (7.0, 12.4),
+    (7.0, 8.5),
+    (1.5, 10.5),
+    (1.5, 8.9),
+    (7.0, 5.9),
+    (7.0, 2.9),
+];
+const AIRPLANE: &[Element] = &[Element::Poly {
+    pts: AIRPLANE_PTS,
+    closed: true,
+}];
 const SERVER_TOWER: &[Element] = &[
     Element::Rect {
         x: 3.5,
@@ -449,6 +473,10 @@ pub(super) fn def(icon: Icon) -> IconDef {
         Icon::WifiOff => IconDef {
             rotate: 0.0,
             elements: WIFI_OFF,
+        },
+        Icon::Airplane => IconDef {
+            rotate: 0.0,
+            elements: AIRPLANE,
         },
         Icon::ServerTower => IconDef {
             rotate: 0.0,

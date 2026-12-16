@@ -39,7 +39,7 @@ impl App {
         );
         self.draw_text(&mut bmp, &subtitle, MARGIN, 192, 24.0, false, 0);
         bmp.fill_rect(MARGIN, 216, content_w as u32, 2, 0);
-        self.draw_status_indicators(&mut bmp, PAGE_W - MARGIN, 44, false);
+        self.draw_status_indicators(&mut bmp, PAGE_W - MARGIN, 44);
 
         let bookmarks = self.bookmarks.get(&key).map(Vec::as_slice).unwrap_or(&[]);
         if bookmarks.is_empty() {

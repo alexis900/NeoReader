@@ -23,7 +23,7 @@ impl App {
             0,
         );
         icons::draw(&mut bmp, Icon::Settings, PAGE_W - MARGIN - 58, 54, 58, 0);
-        self.draw_status_indicators(&mut bmp, PAGE_W - MARGIN - 76, 62, false);
+        self.draw_status_indicators(&mut bmp, PAGE_W - MARGIN - 76, 62);
 
         let nav_gap = 14;
         let nav_w = (content_w - nav_gap) / 2;
@@ -400,11 +400,7 @@ impl App {
                         &mut bmp,
                         airplane_rect,
                         &airplane_label,
-                        if self.wifi_status.enabled {
-                            Icon::Wifi
-                        } else {
-                            Icon::WifiOff
-                        },
+                        Icon::Airplane,
                         Action::ToggleAirplaneMode,
                         targets,
                     );

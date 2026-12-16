@@ -17,7 +17,7 @@ impl App {
             false,
             0,
         );
-        self.draw_status_indicators(&mut bmp, PAGE_W - MARGIN, 56, false);
+        self.draw_status_indicators(&mut bmp, PAGE_W - MARGIN, 56);
         bmp
     }
 }
