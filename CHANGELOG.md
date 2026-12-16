@@ -6,6 +6,19 @@ Todas las versiones notables se documentan aquí. El formato sigue
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-16
+
+### Added
+
+- **CI en GitHub Actions** (`.github/workflows/ci.yml`): formato
+  (`cargo fmt --all --check`), Clippy `-D warnings`, tests del workspace,
+  smoke tests de CLI/snapshots, build de binarios estáticos ARMv7 y
+  validación de Conventional Commits en pull requests.
+- **Toolchain fijada** en `rust-toolchain.toml` (Rust 1.95.0 con `clippy` y
+  `rustfmt`) y script `scripts/check-commit-messages.sh`.
+- Badge de CI en `README.md` y documentación de la CI en `AGENTS.md`,
+  `docs/decisions/0004-versionado-y-release.md` y `docs/roadmap.md`.
+
 ## [0.5.0] - 2026-12-16
 
 ### Added

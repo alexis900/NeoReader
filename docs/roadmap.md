@@ -36,7 +36,7 @@
 - [x] CLI de snapshots y pruebas; 2 tests de flujo de la aplicación.
 - [x] Binario estático ARMv7 `neoreader` compilado para Kindle PaperWhite 5.
 
-## Próximos pasos (post-0.5.0)
+## Próximos pasos (post-0.5.1)
 
 - [ ] Verificación en Kindle despierto: ejecutar `neoreader --once` y capturar
   evidencia del framebuffer/evdev reales.
@@ -81,6 +81,8 @@
   Sans/Serif/Mono, perfiles de lectura, justificación, sangría y espaciado.
 - [x] Release **0.5.0**: Biblioteca completa con orden (título/autor/progreso/
   fecha), filtro en vivo, vista lista/rejilla y portada real EPUB con caché.
+- [x] Release **0.5.1**: CI en GitHub Actions (fmt, clippy, tests, smoke CLI,
+  build ARMv7 y Conventional Commits), `rust-toolchain.toml` y badge de CI.
 
 Ver `docs/engine.md`, `docs/app.md`,
 `docs/decisions/0002-motor-rust-desde-cero.md` y

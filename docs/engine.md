@@ -1,10 +1,10 @@
-# Motor de lectura Rust 0.5.0
+# Motor de lectura Rust 0.5.1
 
 `neoreader-engine` es el motor propio de NeoReader: lectura, maquetación,
 paginación y render de páginas en Rust, sin KOReader, crengine, MuPDF ni
-FreeType. La versión 0.5.0 añade sobre 0.4.0 la extracción de portadas EPUB
+FreeType. La versión 0.5.0 añadió sobre 0.4.0 la extracción de portadas EPUB
 para la Biblioteca (EPUB3/EPUB2/respaldo) reutilizando el decodificador de
-imágenes existente.
+imágenes existente; 0.5.1 aporta CI y toolchain fijada sin cambios de motor.
 
 ## Novedades 0.5.0 respecto a 0.4.0
 
@@ -183,8 +183,8 @@ CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_LINKER="$RLD" \
 
 Salidas estáticas:
 
-- `neoreader` (`neoreader-app 0.5.0`) — app autónoma.
-- `neoreader-engine` (`neoreader-engine 0.5.0`) — CLI del motor.
+- `neoreader` (`neoreader-app 0.5.1`) — app autónoma.
+- `neoreader-engine` (`neoreader-engine 0.5.1`) — CLI del motor.
 
 ## Próximos hitos del motor
 

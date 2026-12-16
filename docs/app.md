@@ -1,8 +1,8 @@
-# NeoReader autónomo 0.5.0
+# NeoReader autónomo 0.5.1
 
-`neoreader-app` v0.5.0 es la aplicación autónoma de NeoReader para
+`neoreader-app` v0.5.1 es la aplicación autónoma de NeoReader para
 Kindle: no carga Lua, no usa módulos de KOReader, no lee sus ajustes ni
-escribe en sus directorios. Usa el motor Rust `neoreader-engine 0.5.0` y pinta
+escribe en sus directorios. Usa el motor Rust `neoreader-engine 0.5.1` y pinta
 su propia interfaz directamente en el framebuffer.
 
 ## Estructura
