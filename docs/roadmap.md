@@ -36,7 +36,7 @@
 - [x] CLI de snapshots y pruebas; 2 tests de flujo de la aplicación.
 - [x] Binario estático ARMv7 `neoreader` compilado para Kindle PaperWhite 5.
 
-## Próximos pasos (post-0.7.1)
+## Próximos pasos (post-0.8.0)
 
 - [ ] Verificación en Kindle despierto: ejecutar `neoreader --once` y capturar
   evidencia del framebuffer/evdev reales.
@@ -62,7 +62,7 @@
 - [x] Vista Lista (5/página) y Rejilla 3×3 (9/página).
 - [x] Portada real EPUB3/EPUB2 con `read_book_cover`, caché perezosa y
   visualización en Biblioteca y carrusel de Home.
-- [x] 41 tests en el workspace.
+- [x] 43 tests en el workspace.
 
 ## Lector avanzado (completado)
 
@@ -89,6 +89,8 @@
   (`TouchEvent::Move`) y refresco parcial durante el arrastre.
 - [x] Release **0.7.1**: corrección del estado táctil evdev para que pulsar,
   arrastrar y soltar conserven el `Tap` de liberación; test de regresión.
+- [x] Release **0.8.0**: selección libre por palabra/rango arrastrando,
+  subrayados por rango, notas editables con teclado y lista de Notas.
 
 Ver `docs/engine.md`, `docs/app.md`,
 `docs/decisions/0002-motor-rust-desde-cero.md` y

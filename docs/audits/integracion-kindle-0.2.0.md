@@ -212,10 +212,25 @@ oscuro persistido, sin pasar por KOReader.
   liberación conserva el estado y emite `Tap`; evita que el lector quede sin
   respuesta tras el cambio a slider. Total 42 tests.
 
+## Release 0.8.0 (verificación posterior)
+
+- Binario desplegado: `/mnt/us/neoreader/neoreader`, SHA-256
+  `1ac0ea5dab04cd57d27fa28bfb095bb39f203d51ebe9714e2496e0f75e472e60`.
+- `neoreader --version` responde `neoreader 0.8.0`; biblioteca del Kindle con
+  6 libros, incluidos los EPUB reales enviados a `/mnt/us/documents/`:
+  - `alice.epub` (`7cccec1c…`, 952,3 KB)
+  - `epictetus.epub` (`1cb328e6…`, 448,1 KB)
+- App activa PID `6378`; Dropbear propio PID `6402` en `10.0.1.32:2222`.
+- Snapshots ARM en `/mnt/us/neoreader/verify-080/`: `reader.pgm` con
+  subrayado por rango, `list.pgm` con la lista de **Notas** y extracto/nota, y
+  `editor.pgm` con el editor de nota y teclado móvil.
+- Selección libre, notas, edición, salto y eliminación cubiertos por
+  `reader_free_selection_notes_and_list`; 43 tests OK.
+
 ## Pruebas
 
 ```text
 cargo fmt --all --check                                OK
 cargo clippy --workspace --all-targets -- -D warnings  OK
-cargo test --workspace                                 42 tests OK
+cargo test --workspace                                 43 tests OK
 ```

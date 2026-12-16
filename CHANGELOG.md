@@ -6,6 +6,24 @@ Todas las versiones notables se documentan aquí. El formato sigue
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-16
+
+### Added
+
+- **Selección libre de texto**: en modo **Subrayar**, tocar selecciona la
+  palabra bajo el dedo y arrastrar amplía la selección por palabras dentro del
+  párrafo; durante el arrastre se muestra selección gris con refresco parcial
+  y al soltar se guarda el rango exacto (`block_index`, `char_start`,
+  `char_end`), no el párrafo completo.
+- **Notas en anotaciones**: `highlights.tsv` guarda rango y nota; carga
+  compatibilidad con el formato antiguo de bloque completo. Botón **Notas** en
+  el lector con lista de anotaciones, extracto, nota, página, salto a la
+  anotación, edición de nota con teclado móvil y eliminación.
+- **Editor de notas** con teclado ES/EN reutilizado, Limpiar y Guardar;
+  persistencia en `highlights.tsv`.
+- Barra inferior del lector reorganizada: progreso más compacto,
+  **Marcadores**, **Subrayar** y **Notas (N)**.
+
 ## [0.7.1] - 2026-12-16
 
 ### Fixed
