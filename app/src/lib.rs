@@ -1,4 +1,4 @@
-//! Standalone NeoReader application UI (v0.5.0).
+//! Standalone NeoReader application UI (v0.5.1).
 //!
 //! Independent from KOReader: own screen state, own library scan, own
 //! persistence, own UI painted with `neoreader-engine` primitives.

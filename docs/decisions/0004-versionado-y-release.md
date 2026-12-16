@@ -36,7 +36,10 @@ Se adopta el mismo sistema que el resto de proyectos Neo:
   `main` debe permanecer compilable y verificado.
 - **Release:** commit de versión + changelog, verificación
   (`fmt`, `clippy`, `test`, build ARMv7 y despliegue/verificación en Kindle
-  cuando aplique), tag anotado y notas.
+  cuando aplique), tag anotado y notas. La CI de GitHub Actions
+  (`.github/workflows/ci.yml`) automatiza formato, lints, tests, smoke tests,
+  build ARMv7 y validación de Conventional Commits en PRs; la toolchain está
+  fijada en `rust-toolchain.toml`.
 
 ## Consecuencias
 
