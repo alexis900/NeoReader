@@ -6,10 +6,12 @@
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::time::UNIX_EPOCH;
 
 use neoreader_engine::{
-    open_book, read_book_metadata, Bitmap, Book, Engine, FontFamily, HighlightRange, LayoutConfig,
-    PagedBook, ENGINE_VERSION,
+    open_book, read_book_cover, read_book_metadata, Bitmap, Book, Engine, FontFamily,
+    HighlightRange, ImageData, LayoutConfig, PagedBook, ENGINE_VERSION,
 };
 
 pub mod i18n;
@@ -187,6 +189,93 @@ fn font_family_label(lang: Language, family: FontFamily) -> String {
     i18n::tr(lang, key).to_string()
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum LibrarySort {
+    #[default]
+    Title,
+    Author,
+    Progress,
+    Date,
+}
+
+impl LibrarySort {
+    fn code(self) -> &'static str {
+        match self {
+            LibrarySort::Title => "title",
+            LibrarySort::Author => "author",
+            LibrarySort::Progress => "progress",
+            LibrarySort::Date => "date",
+        }
+    }
+
+    fn from_code(code: &str) -> Self {
+        match code.trim().to_ascii_lowercase().as_str() {
+            "author" => LibrarySort::Author,
+            "progress" => LibrarySort::Progress,
+            "date" => LibrarySort::Date,
+            _ => LibrarySort::Title,
+        }
+    }
+
+    fn next(self) -> Self {
+        match self {
+            LibrarySort::Title => LibrarySort::Author,
+            LibrarySort::Author => LibrarySort::Progress,
+            LibrarySort::Progress => LibrarySort::Date,
+            LibrarySort::Date => LibrarySort::Title,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum LibraryView {
+    #[default]
+    List,
+    Grid,
+}
+
+impl LibraryView {
+    fn code(self) -> &'static str {
+        match self {
+            LibraryView::List => "list",
+            LibraryView::Grid => "grid",
+        }
+    }
+
+    fn from_code(code: &str) -> Self {
+        if code.trim().eq_ignore_ascii_case("grid") {
+            LibraryView::Grid
+        } else {
+            LibraryView::List
+        }
+    }
+
+    fn next(self) -> Self {
+        match self {
+            LibraryView::List => LibraryView::Grid,
+            LibraryView::Grid => LibraryView::List,
+        }
+    }
+}
+
+fn library_sort_label(lang: Language, sort: LibrarySort) -> String {
+    let key = match sort {
+        LibrarySort::Title => "library.sort_title",
+        LibrarySort::Author => "library.sort_author",
+        LibrarySort::Progress => "library.sort_progress",
+        LibrarySort::Date => "library.sort_date",
+    };
+    i18n::tr(lang, key).to_string()
+}
+
+fn library_view_label(lang: Language, view: LibraryView) -> String {
+    let key = match view {
+        LibraryView::List => "library.view_list",
+        LibraryView::Grid => "library.view_grid",
+    };
+    i18n::tr(lang, key).to_string()
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AppSettings {
     pub autostart: bool,
@@ -205,6 +294,8 @@ pub struct AppSettings {
     pub justify_text: bool,
     pub paragraph_indent: f32,
     pub paragraph_gap: f32,
+    pub library_sort: LibrarySort,
+    pub library_view: LibraryView,
 }
 
 impl Default for AppSettings {
@@ -226,6 +317,8 @@ impl Default for AppSettings {
             justify_text: false,
             paragraph_indent: 0.0,
             paragraph_gap: 0.5,
+            library_sort: LibrarySort::Title,
+            library_view: LibraryView::List,
         }
     }
 }
@@ -236,6 +329,7 @@ pub struct LibraryEntry {
     pub title: String,
     pub author: Option<String>,
     pub format: String,
+    pub modified: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -258,6 +352,10 @@ enum Action {
     OpenLibrary,
     OpenEntry(usize),
     LibraryPage(usize),
+    CycleLibrarySort,
+    ToggleLibraryView,
+    OpenLibraryFilter,
+    CloseLibraryFilter,
     HomeCarouselPrev,
     HomeCarouselNext,
     BackHome,
@@ -377,6 +475,9 @@ pub struct App {
     last_read: Option<PathBuf>,
     reader: Option<ReaderState>,
     library_page: usize,
+    library_filter: String,
+    library_filter_open: bool,
+    cover_cache: HashMap<PathBuf, Option<Rc<ImageData>>>,
     home_carousel_page: usize,
     hit_targets: Vec<HitTarget>,
     settings: AppSettings,
@@ -413,6 +514,7 @@ const MARGIN: i32 = 72;
 const PAGE_W: i32 = 1236;
 const PAGE_H: i32 = 1648;
 const LIBRARY_PER_PAGE: usize = 5;
+const LIBRARY_GRID_PER_PAGE: usize = 9;
 const HOME_CAROUSEL_PER_PAGE: usize = 3;
 const PAGE_CACHE_CAPACITY: usize = 8;
 const AUTO_FULL_REFRESH_EVERY: u32 = 8;
@@ -468,6 +570,9 @@ impl App {
             last_read,
             reader: None,
             library_page: 0,
+            library_filter: String::new(),
+            library_filter_open: false,
+            cover_cache: HashMap::new(),
             home_carousel_page: 0,
             hit_targets: Vec::new(),
             settings,
@@ -663,6 +768,7 @@ impl App {
                     title: file_title(path),
                     author: None,
                     format,
+                    modified: file_modified(path),
                 });
                 self.entries.len() - 1
             });
@@ -723,6 +829,7 @@ impl App {
         self.bookmarks_open = false;
         self.bookmarks_page = 0;
         self.highlight_mode = false;
+        self.library_filter_open = false;
         self.message = None;
         let _ = self.save_state();
         Ok(())
@@ -850,6 +957,188 @@ impl App {
             .is_some_and(|list| list.contains(&position))
     }
 
+    fn cover_for(&mut self, path: &Path) -> Option<Rc<ImageData>> {
+        if let Some(cached) = self.cover_cache.get(path) {
+            return cached.clone();
+        }
+        let cover = read_book_cover(path).map(Rc::new);
+        self.cover_cache.insert(path.to_path_buf(), cover.clone());
+        cover
+    }
+
+    fn library_visible_indices(&self) -> Vec<usize> {
+        let filter = self.library_filter.trim().to_lowercase();
+        let mut indices: Vec<usize> = self
+            .entries
+            .iter()
+            .enumerate()
+            .filter(|(_, entry)| {
+                if filter.is_empty() {
+                    return true;
+                }
+                entry.title.to_lowercase().contains(&filter)
+                    || entry
+                        .author
+                        .as_deref()
+                        .unwrap_or("")
+                        .to_lowercase()
+                        .contains(&filter)
+                    || entry.format.to_lowercase().contains(&filter)
+            })
+            .map(|(index, _)| index)
+            .collect();
+        let entries = &self.entries;
+        let progress = &self.progress;
+        match self.settings.library_sort {
+            LibrarySort::Title => indices.sort_by(|a, b| {
+                entries[*a]
+                    .title
+                    .to_lowercase()
+                    .cmp(&entries[*b].title.to_lowercase())
+                    .then_with(|| entries[*a].path.cmp(&entries[*b].path))
+            }),
+            LibrarySort::Author => indices.sort_by(|a, b| {
+                entries[*a]
+                    .author
+                    .as_deref()
+                    .unwrap_or("")
+                    .to_lowercase()
+                    .cmp(&entries[*b].author.as_deref().unwrap_or("").to_lowercase())
+                    .then_with(|| {
+                        entries[*a]
+                            .title
+                            .to_lowercase()
+                            .cmp(&entries[*b].title.to_lowercase())
+                    })
+            }),
+            LibrarySort::Progress => indices.sort_by(|a, b| {
+                let pa = progress
+                    .get(&entries[*a].path.to_string_lossy().to_string())
+                    .map(|record| percent(record.page, record.total_pages))
+                    .unwrap_or(0);
+                let pb = progress
+                    .get(&entries[*b].path.to_string_lossy().to_string())
+                    .map(|record| percent(record.page, record.total_pages))
+                    .unwrap_or(0);
+                pb.cmp(&pa).then_with(|| {
+                    entries[*a]
+                        .title
+                        .to_lowercase()
+                        .cmp(&entries[*b].title.to_lowercase())
+                })
+            }),
+            LibrarySort::Date => indices.sort_by(|a, b| {
+                entries[*b]
+                    .modified
+                    .cmp(&entries[*a].modified)
+                    .then_with(|| {
+                        entries[*a]
+                            .title
+                            .to_lowercase()
+                            .cmp(&entries[*b].title.to_lowercase())
+                    })
+            }),
+        }
+        indices
+    }
+
+    fn library_per_page(&self) -> usize {
+        match self.settings.library_view {
+            LibraryView::List => LIBRARY_PER_PAGE,
+            LibraryView::Grid => LIBRARY_GRID_PER_PAGE,
+        }
+    }
+
+    fn draw_image_fit(&self, bitmap: &mut Bitmap, image: &ImageData, target: Rect) {
+        if image.width == 0
+            || image.height == 0
+            || image.gray.len() < image.width as usize * image.height as usize
+            || target.w <= 0
+            || target.h <= 0
+        {
+            return;
+        }
+        let scale =
+            (target.w as f32 / image.width as f32).min(target.h as f32 / image.height as f32);
+        let draw_w = ((image.width as f32 * scale).round() as u32).max(1);
+        let draw_h = ((image.height as f32 * scale).round() as u32).max(1);
+        let offset_x = target.x + (target.w - draw_w as i32) / 2;
+        let offset_y = target.y + (target.h - draw_h as i32) / 2;
+        for y in 0..draw_h {
+            let sy = ((y as u64 * image.height as u64) / draw_h as u64) as usize;
+            let py = offset_y + y as i32;
+            if py < 0 || py >= bitmap.height as i32 {
+                continue;
+            }
+            for x in 0..draw_w {
+                let sx = ((x as u64 * image.width as u64) / draw_w as u64) as usize;
+                let px = offset_x + x as i32;
+                if px < 0 || px >= bitmap.width as i32 {
+                    continue;
+                }
+                bitmap.pixels[py as usize * bitmap.width as usize + px as usize] =
+                    image.gray[sy * image.width as usize + sx];
+            }
+        }
+    }
+
+    fn draw_cover_art(
+        &self,
+        bitmap: &mut Bitmap,
+        rect: Rect,
+        title: &str,
+        format: &str,
+        cover: Option<&ImageData>,
+    ) {
+        self.draw_frame(bitmap, rect, 2, 0);
+        if let Some(image) = cover {
+            let inner = Rect {
+                x: rect.x + 4,
+                y: rect.y + 4,
+                w: (rect.w - 8).max(1),
+                h: (rect.h - 8).max(1),
+            };
+            self.draw_image_fit(bitmap, image, inner);
+            return;
+        }
+        let large = rect.w >= 180;
+        let lomo_w = if large { 12 } else { 10 };
+        let content_x = rect.x + if large { 12 } else { 10 };
+        bitmap.fill_rect(content_x, rect.y + 2, lomo_w as u32, (rect.h - 4) as u32, 0);
+        let icon_size = if large { 36 } else { 28 };
+        let icon_x = rect.x + if large { 38 } else { 30 };
+        let icon_y = rect.y + if large { 14 } else { 12 };
+        icons::draw(bitmap, Icon::File, icon_x, icon_y, icon_size, 0);
+        let text_x = rect.x + if large { 38 } else { 30 };
+        let text_w = (rect.w - if large { 64 } else { 46 }) as f32;
+        let font_size = if large { 20.0 } else { 18.0 };
+        let max_lines = if large { 4 } else { 3 };
+        let start_y = rect.y + if large { 80 } else { 64 };
+        let step = if large { 26 } else { 24 };
+        let cover_lines = self.wrap_text_lines(title, text_w, font_size, true, max_lines);
+        for (line_index, line) in cover_lines.iter().enumerate() {
+            self.draw_text(
+                bitmap,
+                line,
+                text_x,
+                start_y + line_index as i32 * step,
+                font_size,
+                true,
+                0,
+            );
+        }
+        let format = self.truncate_text(format, text_w, 18.0, true);
+        self.draw_text(
+            bitmap,
+            &format,
+            text_x,
+            rect.y + rect.h - if large { 16 } else { 14 },
+            18.0,
+            true,
+            0,
+        );
+    }
+
     fn save_bookmarks(&self) -> std::io::Result<()> {
         fs::create_dir_all(&self.config.data_dir)?;
         let mut entries: Vec<_> = self.bookmarks.iter().collect();
@@ -909,7 +1198,7 @@ impl App {
     fn save_settings(&self) -> std::io::Result<()> {
         fs::create_dir_all(&self.config.data_dir)?;
         let out = format!(
-            "autostart\t{}\nnight_mode\t{}\nssh_server\t{}\nsleep_timeout\t{}\ntouch_zones\t{}\nlanguage\t{}\nfont_size\t{:.1}\nmargin\t{:.1}\nline_height\t{:.2}\nkeyboard_layout\t{}\nrefresh_mode\t{}\nreading_profile\t{}\nfont_family\t{}\njustify_text\t{}\nparagraph_indent\t{:.1}\nparagraph_gap\t{:.2}\n",
+            "autostart\t{}\nnight_mode\t{}\nssh_server\t{}\nsleep_timeout\t{}\ntouch_zones\t{}\nlanguage\t{}\nfont_size\t{:.1}\nmargin\t{:.1}\nline_height\t{:.2}\nkeyboard_layout\t{}\nrefresh_mode\t{}\nreading_profile\t{}\nfont_family\t{}\njustify_text\t{}\nparagraph_indent\t{:.1}\nparagraph_gap\t{:.2}\nlibrary_sort\t{}\nlibrary_view\t{}\n",
             bool_flag(self.settings.autostart),
             bool_flag(self.settings.night_mode),
             bool_flag(self.settings.ssh_server),
@@ -929,7 +1218,9 @@ impl App {
             font_family_code(self.settings.font_family),
             bool_flag(self.settings.justify_text),
             self.settings.paragraph_indent,
-            self.settings.paragraph_gap
+            self.settings.paragraph_gap,
+            self.settings.library_sort.code(),
+            self.settings.library_view.code()
         );
         fs::write(self.config.data_dir.join("settings.tsv"), out)
     }
@@ -954,6 +1245,7 @@ impl App {
             Action::OpenLibrary => {
                 self.screen = Screen::Library;
                 self.library_page = 0;
+                self.library_filter_open = false;
                 true
             }
             Action::OpenEntry(index) => {
@@ -964,6 +1256,38 @@ impl App {
             Action::LibraryPage(page) => {
                 self.library_page = page;
                 true
+            }
+            Action::CycleLibrarySort => {
+                self.settings.library_sort = self.settings.library_sort.next();
+                let _ = self.save_settings();
+                self.library_page = 0;
+                true
+            }
+            Action::ToggleLibraryView => {
+                self.settings.library_view = self.settings.library_view.next();
+                let _ = self.save_settings();
+                self.library_page = 0;
+                true
+            }
+            Action::OpenLibraryFilter => {
+                if self.screen == Screen::Library {
+                    self.library_filter_open = true;
+                    self.keyboard_shift = false;
+                    self.keyboard_symbols = false;
+                    self.library_page = 0;
+                    true
+                } else {
+                    false
+                }
+            }
+            Action::CloseLibraryFilter => {
+                if self.library_filter_open {
+                    self.library_filter_open = false;
+                    self.library_page = 0;
+                    true
+                } else {
+                    false
+                }
             }
             Action::HomeCarouselPrev => {
                 if self.home_carousel_page == 0 {
@@ -1181,19 +1505,47 @@ impl App {
                 }
             }
             Action::SearchKey(ch) => {
-                if self.search_query.chars().count() >= 28 {
-                    return false;
+                if self.library_filter_open {
+                    if self.library_filter.chars().count() >= 28 {
+                        return false;
+                    }
+                    self.library_filter.push(ch);
+                    self.library_page = 0;
+                    true
+                } else {
+                    if self.search_query.chars().count() >= 28 {
+                        return false;
+                    }
+                    self.search_query.push(ch);
+                    true
                 }
-                self.search_query.push(ch);
-                true
             }
-            Action::SearchBackspace => self.search_query.pop().is_some(),
-            Action::SearchClear => {
-                if self.search_query.is_empty() {
-                    return false;
+            Action::SearchBackspace => {
+                if self.library_filter_open {
+                    let changed = self.library_filter.pop().is_some();
+                    if changed {
+                        self.library_page = 0;
+                    }
+                    changed
+                } else {
+                    self.search_query.pop().is_some()
                 }
-                self.search_query.clear();
-                true
+            }
+            Action::SearchClear => {
+                if self.library_filter_open {
+                    if self.library_filter.is_empty() {
+                        return false;
+                    }
+                    self.library_filter.clear();
+                    self.library_page = 0;
+                    true
+                } else {
+                    if self.search_query.is_empty() {
+                        return false;
+                    }
+                    self.search_query.clear();
+                    true
+                }
             }
             Action::SetKeyboardLayout(layout) => {
                 if self.settings.keyboard_layout == layout {
@@ -1212,6 +1564,11 @@ impl App {
                 true
             }
             Action::SearchSubmit => {
+                if self.library_filter_open {
+                    self.library_filter_open = false;
+                    self.library_page = 0;
+                    return true;
+                }
                 let Some(reader) = self.reader.as_ref() else {
                     return false;
                 };
@@ -1584,7 +1941,13 @@ impl App {
         let mut targets = Vec::new();
         let mut bitmap = match self.screen {
             Screen::Home => self.render_home(&mut targets),
-            Screen::Library => self.render_library(&mut targets),
+            Screen::Library => {
+                if self.library_filter_open {
+                    self.render_library_filter(&mut targets)
+                } else {
+                    self.render_library(&mut targets)
+                }
+            }
             Screen::Reader => {
                 if self.search_open {
                     self.render_search(&mut targets)
@@ -2048,7 +2411,7 @@ impl App {
         lines
     }
 
-    fn render_home(&self, targets: &mut Vec<HitTarget>) -> Bitmap {
+    fn render_home(&mut self, targets: &mut Vec<HitTarget>) -> Bitmap {
         let mut bmp = Bitmap::new(PAGE_W as u32, PAGE_H as u32, 255);
         let content_w = PAGE_W - 2 * MARGIN;
         self.draw_text(&mut bmp, "NeoReader", MARGIN, 112, 52.0, true, 0);
@@ -2226,7 +2589,7 @@ impl App {
             let row_w = visible as i32 * card_w + visible.saturating_sub(1) as i32 * card_gap;
             let row_x = cards_left + (cards_area_w - row_w) / 2;
             for (offset, index) in (start..end).enumerate() {
-                let entry = &self.entries[index];
+                let entry = self.entries[index].clone();
                 let card = Rect {
                     x: row_x + offset as i32 * (card_w + card_gap),
                     y: card_y,
@@ -2240,31 +2603,13 @@ impl App {
                     w: 200,
                     h: 242,
                 };
-                self.draw_frame(&mut bmp, cover, 2, 0);
-                bmp.fill_rect(cover.x + 12, cover.y + 2, 12, (cover.h - 4) as u32, 0);
-                icons::draw(&mut bmp, Icon::File, cover.x + 38, cover.y + 14, 36, 0);
-                let cover_lines =
-                    self.wrap_text_lines(&entry.title, (cover.w - 64) as f32, 20.0, true, 4);
-                for (line_index, line) in cover_lines.iter().enumerate() {
-                    self.draw_text(
-                        &mut bmp,
-                        line,
-                        cover.x + 38,
-                        cover.y + 80 + line_index as i32 * 26,
-                        20.0,
-                        true,
-                        0,
-                    );
-                }
-                let format = self.truncate_text(&entry.format, (cover.w - 64) as f32, 18.0, true);
-                self.draw_text(
+                let real_cover = self.cover_for(&entry.path);
+                self.draw_cover_art(
                     &mut bmp,
-                    &format,
-                    cover.x + 38,
-                    cover.y + cover.h - 16,
-                    18.0,
-                    true,
-                    0,
+                    cover,
+                    &entry.title,
+                    &entry.format,
+                    real_cover.as_deref(),
                 );
 
                 let text_w = (card_w - 32) as f32;
@@ -2333,7 +2678,7 @@ impl App {
         bmp
     }
 
-    fn render_library(&self, targets: &mut Vec<HitTarget>) -> Bitmap {
+    fn render_library(&mut self, targets: &mut Vec<HitTarget>) -> Bitmap {
         let mut bmp = Bitmap::new(PAGE_W as u32, PAGE_H as u32, 255);
         let content_w = PAGE_W - 2 * MARGIN;
         self.draw_text(
@@ -2392,88 +2737,203 @@ impl App {
             return bmp;
         }
 
-        let total_pages = self.entries.len().div_ceil(LIBRARY_PER_PAGE);
-        let page = self.library_page.min(total_pages.saturating_sub(1));
-        let start = page * LIBRARY_PER_PAGE;
-        for (row, index) in (start..self.entries.len().min(start + LIBRARY_PER_PAGE)).enumerate() {
-            let entry = &self.entries[index];
-            let rect = Rect {
+        let sort_label = self.tf(
+            "library.sort_label",
+            &[&library_sort_label(
+                self.settings.language,
+                self.settings.library_sort,
+            )],
+        );
+        self.draw_button(
+            &mut bmp,
+            Rect {
                 x: MARGIN,
-                y: 200 + row as i32 * 224,
-                w: content_w,
-                h: 208,
-            };
-            self.draw_frame(&mut bmp, rect, 2, 0);
+                y: 194,
+                w: 400,
+                h: 74,
+            },
+            &sort_label,
+            Action::CycleLibrarySort,
+            targets,
+        );
+        let view_label = self.tf(
+            "library.view_label",
+            &[&library_view_label(
+                self.settings.language,
+                self.settings.library_view,
+            )],
+        );
+        self.draw_button(
+            &mut bmp,
+            Rect {
+                x: 482,
+                y: 194,
+                w: 300,
+                h: 74,
+            },
+            &view_label,
+            Action::ToggleLibraryView,
+            targets,
+        );
+        let filter_label = if self.library_filter.trim().is_empty() {
+            self.t("library.filter").to_string()
+        } else {
+            let query = self.truncate_text(&self.library_filter, 250.0, 24.0, true);
+            self.tf("library.filter_active", &[&query])
+        };
+        self.draw_button(
+            &mut bmp,
+            Rect {
+                x: 792,
+                y: 194,
+                w: 372,
+                h: 74,
+            },
+            &filter_label,
+            Action::OpenLibraryFilter,
+            targets,
+        );
 
-            let thumb = Rect {
-                x: rect.x + 18,
-                y: rect.y + 16,
-                w: 144,
-                h: 176,
-            };
-            self.draw_frame(&mut bmp, thumb, 2, 0);
-            bmp.fill_rect(thumb.x + 10, thumb.y + 2, 10, (thumb.h - 4) as u32, 0);
-            icons::draw(&mut bmp, Icon::File, thumb.x + 30, thumb.y + 12, 28, 0);
-            let cover_lines =
-                self.wrap_text_lines(&entry.title, (thumb.w - 46) as f32, 18.0, true, 3);
-            for (line_index, line) in cover_lines.iter().enumerate() {
-                self.draw_text(
-                    &mut bmp,
-                    line,
-                    thumb.x + 30,
-                    thumb.y + 64 + line_index as i32 * 24,
-                    18.0,
-                    true,
-                    0,
-                );
-            }
-            let format = self.truncate_text(&entry.format, (thumb.w - 42) as f32, 17.0, true);
+        let visible = self.library_visible_indices();
+        if visible.is_empty() {
             self.draw_text(
                 &mut bmp,
-                &format,
-                thumb.x + 30,
-                thumb.y + thumb.h - 14,
-                17.0,
-                true,
+                self.t("library.filter_empty"),
+                MARGIN,
+                340,
+                26.0,
+                false,
                 0,
             );
+            return bmp;
+        }
+        let per_page = self.library_per_page();
+        let total_pages = visible.len().div_ceil(per_page).max(1);
+        let page = self.library_page.min(total_pages - 1);
+        let start = page * per_page;
+        let end = (start + per_page).min(visible.len());
 
-            let text_x = rect.x + 190;
-            let text_width = (content_w - 190 - 84) as f32;
-            let title = self.truncate_text(&entry.title, text_width, 34.0, true);
-            self.draw_text(&mut bmp, &title, text_x, rect.y + 66, 34.0, true, 0);
-            let author = entry
-                .author
-                .clone()
-                .unwrap_or_else(|| self.t("library.no_author").to_string());
-            let author = self.truncate_text(&author, text_width, 24.0, false);
-            self.draw_text(&mut bmp, &author, text_x, rect.y + 112, 24.0, false, 0);
-            let meta = match self.progress_for(&entry.path) {
-                Some(record) => self.tf(
-                    "library.meta_opened",
-                    &[
+        match self.settings.library_view {
+            LibraryView::List => {
+                for (row, index) in (start..end).enumerate() {
+                    let entry = self.entries[index].clone();
+                    let cover = self.cover_for(&entry.path);
+                    let rect = Rect {
+                        x: MARGIN,
+                        y: 286 + row as i32 * 224,
+                        w: content_w,
+                        h: 208,
+                    };
+                    self.draw_frame(&mut bmp, rect, 2, 0);
+                    let thumb = Rect {
+                        x: rect.x + 18,
+                        y: rect.y + 16,
+                        w: 144,
+                        h: 176,
+                    };
+                    self.draw_cover_art(
+                        &mut bmp,
+                        thumb,
+                        &entry.title,
                         &entry.format,
-                        &record.page.to_string(),
-                        &record.total_pages.to_string(),
-                        &percent(record.page, record.total_pages).to_string(),
-                    ],
-                ),
-                None => self.tf("library.meta_unopened", &[&entry.format]),
-            };
-            let meta = self.truncate_text(&meta, text_width, 24.0, false);
-            self.draw_text(&mut bmp, &meta, text_x, rect.y + 158, 24.0, false, 0);
-            icons::draw(
-                &mut bmp,
-                Icon::ChevronRight,
-                rect.x + rect.w - 62,
-                rect.y + (rect.h - 36) / 2,
-                36,
-                0,
-            );
-            targets.push(HitTarget {
-                rect,
-                action: Action::OpenEntry(index),
-            });
+                        cover.as_deref(),
+                    );
+
+                    let text_x = rect.x + 190;
+                    let text_width = (content_w - 190 - 84) as f32;
+                    let title = self.truncate_text(&entry.title, text_width, 34.0, true);
+                    self.draw_text(&mut bmp, &title, text_x, rect.y + 66, 34.0, true, 0);
+                    let author = entry
+                        .author
+                        .clone()
+                        .unwrap_or_else(|| self.t("library.no_author").to_string());
+                    let author = self.truncate_text(&author, text_width, 24.0, false);
+                    self.draw_text(&mut bmp, &author, text_x, rect.y + 112, 24.0, false, 0);
+                    let meta = match self.progress_for(&entry.path) {
+                        Some(record) => self.tf(
+                            "library.meta_opened",
+                            &[
+                                &entry.format,
+                                &record.page.to_string(),
+                                &record.total_pages.to_string(),
+                                &percent(record.page, record.total_pages).to_string(),
+                            ],
+                        ),
+                        None => self.tf("library.meta_unopened", &[&entry.format]),
+                    };
+                    let meta = self.truncate_text(&meta, text_width, 24.0, false);
+                    self.draw_text(&mut bmp, &meta, text_x, rect.y + 158, 24.0, false, 0);
+                    icons::draw(
+                        &mut bmp,
+                        Icon::ChevronRight,
+                        rect.x + rect.w - 62,
+                        rect.y + (rect.h - 36) / 2,
+                        36,
+                        0,
+                    );
+                    targets.push(HitTarget {
+                        rect,
+                        action: Action::OpenEntry(index),
+                    });
+                }
+            }
+            LibraryView::Grid => {
+                let gap_x = 14;
+                let gap_y = 12;
+                let card_w = (content_w - 2 * gap_x) / 3;
+                let card_h = 340;
+                for (offset, index) in (start..end).enumerate() {
+                    let entry = self.entries[index].clone();
+                    let cover = self.cover_for(&entry.path);
+                    let col = (offset % 3) as i32;
+                    let row = (offset / 3) as i32;
+                    let rect = Rect {
+                        x: MARGIN + col * (card_w + gap_x),
+                        y: 286 + row * (card_h + gap_y),
+                        w: card_w,
+                        h: card_h,
+                    };
+                    self.draw_frame(&mut bmp, rect, 2, 0);
+                    let cover_rect = Rect {
+                        x: rect.x + (card_w - 190) / 2,
+                        y: rect.y + 14,
+                        w: 190,
+                        h: 230,
+                    };
+                    self.draw_cover_art(
+                        &mut bmp,
+                        cover_rect,
+                        &entry.title,
+                        &entry.format,
+                        cover.as_deref(),
+                    );
+                    let text_w = (card_w - 28) as f32;
+                    let title = self.truncate_text(&entry.title, text_w, 23.0, true);
+                    self.draw_text(&mut bmp, &title, rect.x + 14, rect.y + 274, 23.0, true, 0);
+                    let author = entry
+                        .author
+                        .clone()
+                        .unwrap_or_else(|| self.t("library.no_author").to_string());
+                    let author = self.truncate_text(&author, text_w, 20.0, false);
+                    self.draw_text(&mut bmp, &author, rect.x + 14, rect.y + 302, 20.0, false, 0);
+                    let meta = match self.progress_for(&entry.path) {
+                        Some(record) => self.tf(
+                            "home.carousel_meta_progress",
+                            &[
+                                &entry.format,
+                                &percent(record.page, record.total_pages).to_string(),
+                            ],
+                        ),
+                        None => self.tf("library.meta_unopened", &[&entry.format]),
+                    };
+                    let meta = self.truncate_text(&meta, text_w, 18.0, false);
+                    self.draw_text(&mut bmp, &meta, rect.x + 14, rect.y + 328, 18.0, false, 0);
+                    targets.push(HitTarget {
+                        rect,
+                        action: Action::OpenEntry(index),
+                    });
+                }
+            }
         }
 
         if total_pages > 1 {
@@ -2514,6 +2974,145 @@ impl App {
             &[&(page + 1).to_string(), &total_pages.max(1).to_string()],
         );
         self.draw_text(&mut bmp, &pager, MARGIN, PAGE_H - 58, 18.0, false, 0);
+        bmp
+    }
+
+    fn render_library_filter(&mut self, targets: &mut Vec<HitTarget>) -> Bitmap {
+        let mut bmp = Bitmap::new(PAGE_W as u32, PAGE_H as u32, 255);
+        let content_w = PAGE_W - 2 * MARGIN;
+        let back_rect = Rect {
+            x: MARGIN,
+            y: 18,
+            w: 260,
+            h: 52,
+        };
+        self.draw_icon_button(
+            &mut bmp,
+            back_rect,
+            self.t("common.back"),
+            Icon::ChevronLeft,
+            Action::CloseLibraryFilter,
+            targets,
+        );
+        self.draw_battery_indicator(&mut bmp, PAGE_W - MARGIN, 22);
+        self.draw_text(
+            &mut bmp,
+            self.t("library.filter_title"),
+            MARGIN,
+            122,
+            40.0,
+            true,
+            0,
+        );
+        let visible = self.library_visible_indices();
+        let status = self.tf("library.filter_results", &[&visible.len().to_string()]);
+        self.draw_text(&mut bmp, &status, MARGIN, 160, 22.0, false, 0);
+
+        let input_rect = Rect {
+            x: MARGIN,
+            y: 176,
+            w: content_w,
+            h: 84,
+        };
+        self.draw_frame(&mut bmp, input_rect, 2, 0);
+        let clear_rect = Rect {
+            x: input_rect.x + input_rect.w - 156,
+            y: input_rect.y + 14,
+            w: 140,
+            h: 56,
+        };
+        self.draw_key(
+            &mut bmp,
+            clear_rect,
+            self.t("search.clear"),
+            Action::SearchClear,
+            targets,
+        );
+        let input_max = (clear_rect.x - 16 - (input_rect.x + 26)) as f32;
+        if self.library_filter.is_empty() {
+            let placeholder =
+                self.truncate_text(self.t("library.filter_placeholder"), input_max, 28.0, false);
+            self.draw_text(
+                &mut bmp,
+                &placeholder,
+                input_rect.x + 26,
+                input_rect.y + 54,
+                28.0,
+                false,
+                0,
+            );
+        } else {
+            let query = self.truncate_text(&self.library_filter, input_max, 32.0, true);
+            self.draw_text(
+                &mut bmp,
+                &query,
+                input_rect.x + 26,
+                input_rect.y + 56,
+                32.0,
+                true,
+                0,
+            );
+        }
+
+        if visible.is_empty() {
+            self.draw_text(
+                &mut bmp,
+                self.t("library.filter_empty"),
+                MARGIN,
+                330,
+                26.0,
+                false,
+                0,
+            );
+        } else {
+            let row_h = 144;
+            for (row, index) in visible.iter().take(3).copied().enumerate() {
+                let entry = self.entries[index].clone();
+                let rect = Rect {
+                    x: MARGIN,
+                    y: 280 + row as i32 * row_h,
+                    w: content_w,
+                    h: 130,
+                };
+                self.draw_frame(&mut bmp, rect, 2, 0);
+                let title = self.truncate_text(&entry.title, (content_w - 100) as f32, 28.0, true);
+                self.draw_text(&mut bmp, &title, rect.x + 28, rect.y + 46, 28.0, true, 0);
+                let author = entry
+                    .author
+                    .clone()
+                    .unwrap_or_else(|| self.t("library.no_author").to_string());
+                let author = self.truncate_text(&author, (content_w - 100) as f32, 22.0, false);
+                self.draw_text(&mut bmp, &author, rect.x + 28, rect.y + 82, 22.0, false, 0);
+                let meta = match self.progress_for(&entry.path) {
+                    Some(record) => self.tf(
+                        "library.meta_opened",
+                        &[
+                            &entry.format,
+                            &record.page.to_string(),
+                            &record.total_pages.to_string(),
+                            &percent(record.page, record.total_pages).to_string(),
+                        ],
+                    ),
+                    None => self.tf("library.meta_unopened", &[&entry.format]),
+                };
+                let meta = self.truncate_text(&meta, (content_w - 100) as f32, 20.0, false);
+                self.draw_text(&mut bmp, &meta, rect.x + 28, rect.y + 112, 20.0, false, 0);
+                icons::draw(
+                    &mut bmp,
+                    Icon::ChevronRight,
+                    rect.x + rect.w - 58,
+                    rect.y + (rect.h - 34) / 2,
+                    34,
+                    0,
+                );
+                targets.push(HitTarget {
+                    rect,
+                    action: Action::OpenEntry(index),
+                });
+            }
+        }
+        let done_label = self.t("library.done");
+        self.draw_keyboard(&mut bmp, targets, done_label);
         bmp
     }
 
@@ -2785,6 +3384,263 @@ impl App {
         bmp
     }
 
+    fn draw_keyboard(&self, bmp: &mut Bitmap, targets: &mut Vec<HitTarget>, submit_label: &str) {
+        let content_w = PAGE_W - 2 * MARGIN;
+        let layout_y = 800;
+        let layout_h = 64;
+        self.draw_text(
+            bmp,
+            self.t("search.layout"),
+            MARGIN,
+            layout_y + 42,
+            26.0,
+            true,
+            0,
+        );
+        let es_rect = Rect {
+            x: PAGE_W - MARGIN - 194 - 16 - 190,
+            y: layout_y,
+            w: 190,
+            h: layout_h,
+        };
+        self.draw_choice_button(
+            bmp,
+            es_rect,
+            self.t("search.layout_es"),
+            self.settings.keyboard_layout == KeyboardLayout::Es,
+            Action::SetKeyboardLayout(KeyboardLayout::Es),
+            targets,
+        );
+        let en_rect = Rect {
+            x: PAGE_W - MARGIN - 194,
+            y: layout_y,
+            w: 194,
+            h: layout_h,
+        };
+        self.draw_choice_button(
+            bmp,
+            en_rect,
+            self.t("search.layout_en"),
+            self.settings.keyboard_layout == KeyboardLayout::En,
+            Action::SetKeyboardLayout(KeyboardLayout::En),
+            targets,
+        );
+
+        let gap = 8;
+        let key_w = (content_w - 9 * gap) / 10;
+        let key_h = 104;
+        let key_step = key_h + gap;
+        let keyboard_y = 900;
+
+        if self.keyboard_symbols {
+            let symbol_rows: [[char; 10]; 3] = [
+                ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
+                ['-', '_', '=', '+', '(', ')', '/', '@', '#', '€'],
+                ['á', 'é', 'í', 'ó', 'ú', 'ü', 'ñ', '¿', '¡', '\''],
+            ];
+            for (row_index, chars) in symbol_rows.iter().enumerate() {
+                let y = keyboard_y + row_index as i32 * key_step;
+                for (col, ch) in chars.iter().enumerate() {
+                    let rect = Rect {
+                        x: MARGIN + col as i32 * (key_w + gap),
+                        y,
+                        w: key_w,
+                        h: key_h,
+                    };
+                    self.draw_key(bmp, rect, &ch.to_string(), Action::SearchKey(*ch), targets);
+                }
+            }
+            let last_y = keyboard_y + 3 * key_step;
+            let letters_rect = Rect {
+                x: MARGIN,
+                y: last_y,
+                w: 170,
+                h: key_h,
+            };
+            self.draw_key(
+                bmp,
+                letters_rect,
+                self.t("search.letters"),
+                Action::ToggleKeyboardSymbols,
+                targets,
+            );
+            let comma_rect = Rect {
+                x: letters_rect.x + 170 + gap,
+                y: last_y,
+                w: 100,
+                h: key_h,
+            };
+            self.draw_key(bmp, comma_rect, ",", Action::SearchKey(','), targets);
+            let space_rect = Rect {
+                x: comma_rect.x + 100 + gap,
+                y: last_y,
+                w: 440,
+                h: key_h,
+            };
+            self.draw_key(
+                bmp,
+                space_rect,
+                self.t("search.space"),
+                Action::SearchKey(' '),
+                targets,
+            );
+            let delete_rect = Rect {
+                x: space_rect.x + 440 + gap,
+                y: last_y,
+                w: 180,
+                h: key_h,
+            };
+            self.draw_key(
+                bmp,
+                delete_rect,
+                self.t("search.delete"),
+                Action::SearchBackspace,
+                targets,
+            );
+            let search_rect = Rect {
+                x: delete_rect.x + 180 + gap,
+                y: last_y,
+                w: 170,
+                h: key_h,
+            };
+            self.draw_key(
+                bmp,
+                search_rect,
+                submit_label,
+                Action::SearchSubmit,
+                targets,
+            );
+        } else {
+            let row0 = ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'];
+            let row1 = match self.settings.keyboard_layout {
+                KeyboardLayout::Es => ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', 'ñ'],
+                KeyboardLayout::En => ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', '\''],
+            };
+            let row2_letters = ['z', 'x', 'c', 'v', 'b', 'n', 'm'];
+            for (row_index, chars) in [&row0[..], &row1[..]].iter().enumerate() {
+                let y = keyboard_y + row_index as i32 * key_step;
+                for (col, ch) in chars.iter().enumerate() {
+                    let rect = Rect {
+                        x: MARGIN + col as i32 * (key_w + gap),
+                        y,
+                        w: key_w,
+                        h: key_h,
+                    };
+                    let upper = ch.to_uppercase().next().unwrap_or(*ch);
+                    let action_ch = if self.keyboard_shift { upper } else { *ch };
+                    self.draw_key(
+                        bmp,
+                        rect,
+                        &upper.to_string(),
+                        Action::SearchKey(action_ch),
+                        targets,
+                    );
+                }
+            }
+            let row2_y = keyboard_y + 2 * key_step;
+            let shift_rect = Rect {
+                x: MARGIN,
+                y: row2_y,
+                w: 150,
+                h: key_h,
+            };
+            self.draw_icon_key(
+                bmp,
+                shift_rect,
+                Icon::ArrowUp,
+                self.keyboard_shift,
+                Action::ToggleKeyboardShift,
+                targets,
+            );
+            let letter_start_x = shift_rect.x + 150 + gap;
+            let third_w = (content_w - 150 - 150 - 8 * gap) / 7;
+            for (col, ch) in row2_letters.iter().enumerate() {
+                let rect = Rect {
+                    x: letter_start_x + col as i32 * (third_w + gap),
+                    y: row2_y,
+                    w: third_w,
+                    h: key_h,
+                };
+                let upper = ch.to_uppercase().next().unwrap_or(*ch);
+                let action_ch = if self.keyboard_shift { upper } else { *ch };
+                self.draw_key(
+                    bmp,
+                    rect,
+                    &upper.to_string(),
+                    Action::SearchKey(action_ch),
+                    targets,
+                );
+            }
+            let delete_rect = Rect {
+                x: PAGE_W - MARGIN - 150,
+                y: row2_y,
+                w: 150,
+                h: key_h,
+            };
+            self.draw_key(
+                bmp,
+                delete_rect,
+                self.t("search.delete"),
+                Action::SearchBackspace,
+                targets,
+            );
+            let last_y = keyboard_y + 3 * key_step;
+            let symbols_rect = Rect {
+                x: MARGIN,
+                y: last_y,
+                w: 180,
+                h: key_h,
+            };
+            self.draw_key(
+                bmp,
+                symbols_rect,
+                self.t("search.symbols"),
+                Action::ToggleKeyboardSymbols,
+                targets,
+            );
+            let comma_rect = Rect {
+                x: symbols_rect.x + 180 + gap,
+                y: last_y,
+                w: 100,
+                h: key_h,
+            };
+            self.draw_key(bmp, comma_rect, ",", Action::SearchKey(','), targets);
+            let space_rect = Rect {
+                x: comma_rect.x + 100 + gap,
+                y: last_y,
+                w: 500,
+                h: key_h,
+            };
+            self.draw_key(
+                bmp,
+                space_rect,
+                self.t("search.space"),
+                Action::SearchKey(' '),
+                targets,
+            );
+            let period_rect = Rect {
+                x: space_rect.x + 500 + gap,
+                y: last_y,
+                w: 100,
+                h: key_h,
+            };
+            self.draw_key(bmp, period_rect, ".", Action::SearchKey('.'), targets);
+            let search_rect = Rect {
+                x: period_rect.x + 100 + gap,
+                y: last_y,
+                w: 180,
+                h: key_h,
+            };
+            self.draw_key(
+                bmp,
+                search_rect,
+                submit_label,
+                Action::SearchSubmit,
+                targets,
+            );
+        }
+    }
+
     fn render_search(&self, targets: &mut Vec<HitTarget>) -> Bitmap {
         let mut bmp = Bitmap::new(PAGE_W as u32, PAGE_H as u32, 255);
         let content_w = PAGE_W - 2 * MARGIN;
@@ -2909,265 +3765,7 @@ impl App {
             });
         }
 
-        let layout_y = 800;
-        let layout_h = 64;
-        self.draw_text(
-            &mut bmp,
-            self.t("search.layout"),
-            MARGIN,
-            layout_y + 42,
-            26.0,
-            true,
-            0,
-        );
-        let es_rect = Rect {
-            x: PAGE_W - MARGIN - 194 - 16 - 190,
-            y: layout_y,
-            w: 190,
-            h: layout_h,
-        };
-        self.draw_choice_button(
-            &mut bmp,
-            es_rect,
-            self.t("search.layout_es"),
-            self.settings.keyboard_layout == KeyboardLayout::Es,
-            Action::SetKeyboardLayout(KeyboardLayout::Es),
-            targets,
-        );
-        let en_rect = Rect {
-            x: PAGE_W - MARGIN - 194,
-            y: layout_y,
-            w: 194,
-            h: layout_h,
-        };
-        self.draw_choice_button(
-            &mut bmp,
-            en_rect,
-            self.t("search.layout_en"),
-            self.settings.keyboard_layout == KeyboardLayout::En,
-            Action::SetKeyboardLayout(KeyboardLayout::En),
-            targets,
-        );
-
-        let gap = 8;
-        let key_w = (content_w - 9 * gap) / 10;
-        let key_h = 104;
-        let key_step = key_h + gap;
-        let keyboard_y = 900;
-
-        if self.keyboard_symbols {
-            let symbol_rows: [[char; 10]; 3] = [
-                ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
-                ['-', '_', '=', '+', '(', ')', '/', '@', '#', '€'],
-                ['á', 'é', 'í', 'ó', 'ú', 'ü', 'ñ', '¿', '¡', '\''],
-            ];
-            for (row_index, chars) in symbol_rows.iter().enumerate() {
-                let y = keyboard_y + row_index as i32 * key_step;
-                for (col, ch) in chars.iter().enumerate() {
-                    let rect = Rect {
-                        x: MARGIN + col as i32 * (key_w + gap),
-                        y,
-                        w: key_w,
-                        h: key_h,
-                    };
-                    self.draw_key(
-                        &mut bmp,
-                        rect,
-                        &ch.to_string(),
-                        Action::SearchKey(*ch),
-                        targets,
-                    );
-                }
-            }
-            let last_y = keyboard_y + 3 * key_step;
-            let letters_rect = Rect {
-                x: MARGIN,
-                y: last_y,
-                w: 170,
-                h: key_h,
-            };
-            self.draw_key(
-                &mut bmp,
-                letters_rect,
-                self.t("search.letters"),
-                Action::ToggleKeyboardSymbols,
-                targets,
-            );
-            let comma_rect = Rect {
-                x: letters_rect.x + 170 + gap,
-                y: last_y,
-                w: 100,
-                h: key_h,
-            };
-            self.draw_key(&mut bmp, comma_rect, ",", Action::SearchKey(','), targets);
-            let space_rect = Rect {
-                x: comma_rect.x + 100 + gap,
-                y: last_y,
-                w: 440,
-                h: key_h,
-            };
-            self.draw_key(
-                &mut bmp,
-                space_rect,
-                self.t("search.space"),
-                Action::SearchKey(' '),
-                targets,
-            );
-            let delete_rect = Rect {
-                x: space_rect.x + 440 + gap,
-                y: last_y,
-                w: 180,
-                h: key_h,
-            };
-            self.draw_key(
-                &mut bmp,
-                delete_rect,
-                self.t("search.delete"),
-                Action::SearchBackspace,
-                targets,
-            );
-            let search_rect = Rect {
-                x: delete_rect.x + 180 + gap,
-                y: last_y,
-                w: 170,
-                h: key_h,
-            };
-            self.draw_key(
-                &mut bmp,
-                search_rect,
-                self.t("reader.search"),
-                Action::SearchSubmit,
-                targets,
-            );
-        } else {
-            let row0 = ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'];
-            let row1 = match self.settings.keyboard_layout {
-                KeyboardLayout::Es => ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', 'ñ'],
-                KeyboardLayout::En => ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', '\''],
-            };
-            let row2_letters = ['z', 'x', 'c', 'v', 'b', 'n', 'm'];
-            for (row_index, chars) in [&row0[..], &row1[..]].iter().enumerate() {
-                let y = keyboard_y + row_index as i32 * key_step;
-                for (col, ch) in chars.iter().enumerate() {
-                    let rect = Rect {
-                        x: MARGIN + col as i32 * (key_w + gap),
-                        y,
-                        w: key_w,
-                        h: key_h,
-                    };
-                    let upper = ch.to_uppercase().next().unwrap_or(*ch);
-                    let action_ch = if self.keyboard_shift { upper } else { *ch };
-                    self.draw_key(
-                        &mut bmp,
-                        rect,
-                        &upper.to_string(),
-                        Action::SearchKey(action_ch),
-                        targets,
-                    );
-                }
-            }
-            let row2_y = keyboard_y + 2 * key_step;
-            let shift_rect = Rect {
-                x: MARGIN,
-                y: row2_y,
-                w: 150,
-                h: key_h,
-            };
-            self.draw_icon_key(
-                &mut bmp,
-                shift_rect,
-                Icon::ArrowUp,
-                self.keyboard_shift,
-                Action::ToggleKeyboardShift,
-                targets,
-            );
-            let letter_start_x = shift_rect.x + 150 + gap;
-            let third_w = (content_w - 150 - 150 - 8 * gap) / 7;
-            for (col, ch) in row2_letters.iter().enumerate() {
-                let rect = Rect {
-                    x: letter_start_x + col as i32 * (third_w + gap),
-                    y: row2_y,
-                    w: third_w,
-                    h: key_h,
-                };
-                let upper = ch.to_uppercase().next().unwrap_or(*ch);
-                let action_ch = if self.keyboard_shift { upper } else { *ch };
-                self.draw_key(
-                    &mut bmp,
-                    rect,
-                    &upper.to_string(),
-                    Action::SearchKey(action_ch),
-                    targets,
-                );
-            }
-            let delete_rect = Rect {
-                x: PAGE_W - MARGIN - 150,
-                y: row2_y,
-                w: 150,
-                h: key_h,
-            };
-            self.draw_key(
-                &mut bmp,
-                delete_rect,
-                self.t("search.delete"),
-                Action::SearchBackspace,
-                targets,
-            );
-            let last_y = keyboard_y + 3 * key_step;
-            let symbols_rect = Rect {
-                x: MARGIN,
-                y: last_y,
-                w: 180,
-                h: key_h,
-            };
-            self.draw_key(
-                &mut bmp,
-                symbols_rect,
-                self.t("search.symbols"),
-                Action::ToggleKeyboardSymbols,
-                targets,
-            );
-            let comma_rect = Rect {
-                x: symbols_rect.x + 180 + gap,
-                y: last_y,
-                w: 100,
-                h: key_h,
-            };
-            self.draw_key(&mut bmp, comma_rect, ",", Action::SearchKey(','), targets);
-            let space_rect = Rect {
-                x: comma_rect.x + 100 + gap,
-                y: last_y,
-                w: 500,
-                h: key_h,
-            };
-            self.draw_key(
-                &mut bmp,
-                space_rect,
-                self.t("search.space"),
-                Action::SearchKey(' '),
-                targets,
-            );
-            let period_rect = Rect {
-                x: space_rect.x + 500 + gap,
-                y: last_y,
-                w: 100,
-                h: key_h,
-            };
-            self.draw_key(&mut bmp, period_rect, ".", Action::SearchKey('.'), targets);
-            let search_rect = Rect {
-                x: period_rect.x + 100 + gap,
-                y: last_y,
-                w: 180,
-                h: key_h,
-            };
-            self.draw_key(
-                &mut bmp,
-                search_rect,
-                self.t("reader.search"),
-                Action::SearchSubmit,
-                targets,
-            );
-        }
+        self.draw_keyboard(&mut bmp, targets, self.t("reader.search"));
         bmp
     }
 
@@ -4608,6 +5206,12 @@ fn load_settings(data_dir: &Path) -> AppSettings {
                         settings.paragraph_gap = gap.clamp(0.0, 3.0);
                     }
                 }
+                "library_sort" => {
+                    settings.library_sort = LibrarySort::from_code(value);
+                }
+                "library_view" => {
+                    settings.library_view = LibraryView::from_code(value);
+                }
                 _ => {}
             }
         }
@@ -4674,6 +5278,15 @@ fn percent(page: usize, total: usize) -> usize {
         .unwrap_or(0)
 }
 
+fn file_modified(path: &Path) -> u64 {
+    fs::metadata(path)
+        .ok()
+        .and_then(|meta| meta.modified().ok())
+        .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+        .map(|duration| duration.as_secs())
+        .unwrap_or(0)
+}
+
 fn file_title(path: &Path) -> String {
     path.file_name()
         .and_then(|name| name.to_str())
@@ -4722,12 +5335,14 @@ pub fn scan_library(dir: &Path) -> Vec<LibraryEntry> {
     let mut entries: Vec<LibraryEntry> = paths
         .into_iter()
         .map(|path| {
+            let modified = file_modified(&path);
             if let Ok(metadata) = read_book_metadata(&path) {
                 LibraryEntry {
                     title: metadata.title,
                     author: metadata.author.filter(|author| !author.trim().is_empty()),
                     format: metadata.format.to_string(),
                     path,
+                    modified,
                 }
             } else {
                 let format = path
@@ -4740,6 +5355,7 @@ pub fn scan_library(dir: &Path) -> Vec<LibraryEntry> {
                     author: None,
                     format,
                     path,
+                    modified,
                 }
             }
         })
@@ -4878,8 +5494,8 @@ mod tests {
 
         let library_img = app.render();
         assert!(library_img.ink_ratio() > 0.001);
-        // First entry row starts at y=210 and has height 124.
-        assert!(app.tap(618, 272));
+        // First entry row starts at y=286 and has height 208.
+        assert!(app.tap(618, 390));
         assert_eq!(app.screen(), Screen::Reader);
         let reader = app.reader_state().unwrap();
         assert_eq!(reader.document.page_count(), 2);
@@ -4945,6 +5561,155 @@ mod tests {
             app.reader_state().unwrap().book.metadata.title,
             expected_title
         );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn library_sort_view_filter_covers_and_persistence() {
+        let root = temp_dir("library-tools");
+        let library = root.join("library");
+        let data = root.join("data");
+        fs::create_dir_all(&library).unwrap();
+        copy_sample(&library, "sample.epub");
+        let source =
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../engine/examples/sample.txt");
+        fs::copy(&source, library.join("Alfa.txt")).unwrap();
+        fs::copy(&source, library.join("Zeta.txt")).unwrap();
+        let sample_path = library.join("sample.epub");
+        let set_mtime = |path: &Path, secs: u64| {
+            let file = fs::File::options().write(true).open(path).unwrap();
+            file.set_modified(UNIX_EPOCH + std::time::Duration::from_secs(secs))
+                .unwrap();
+        };
+        set_mtime(&library.join("Alfa.txt"), 100);
+        set_mtime(&library.join("Zeta.txt"), 200);
+        set_mtime(&sample_path, 300);
+
+        let mut app = App::new(AppConfig::new(&library, &data)).unwrap();
+        app.progress.insert(
+            sample_path.to_string_lossy().to_string(),
+            ProgressRecord {
+                page: 2,
+                total_pages: 2,
+            },
+        );
+        let titles = |app: &App| -> Vec<String> {
+            app.library_visible_indices()
+                .into_iter()
+                .map(|index| app.entries()[index].title.clone())
+                .collect()
+        };
+        assert_eq!(
+            titles(&app),
+            vec!["Alfa", "El motor propio de NeoReader", "Zeta"]
+        );
+
+        let _ = app.render();
+        assert!(app.tap(618, 802)); // Home -> Biblioteca
+        assert_eq!(app.screen(), Screen::Library);
+        let _ = app.render();
+        assert_eq!(app.cover_cache.len(), 3);
+        assert!(app.cover_cache.values().all(Option::is_none));
+
+        // Real cover uses the cached image and changes the visible pixels.
+        let before_cover = app.render();
+        app.cover_cache.insert(
+            library.join("Alfa.txt"),
+            Some(Rc::new(ImageData {
+                width: 2,
+                height: 2,
+                gray: vec![0, 0, 0, 0],
+            })),
+        );
+        let with_cover = app.render();
+        assert_ne!(before_cover.pixels, with_cover.pixels);
+
+        // Sort cycles: Title -> Author -> Progress -> Date -> Title.
+        assert!(app.tap(272, 231));
+        assert_eq!(app.settings().library_sort, LibrarySort::Author);
+        let _ = app.render();
+        assert_eq!(titles(&app)[2], "El motor propio de NeoReader");
+        assert!(app.tap(272, 231));
+        assert_eq!(app.settings().library_sort, LibrarySort::Progress);
+        let _ = app.render();
+        assert_eq!(titles(&app)[0], "El motor propio de NeoReader");
+        assert!(app.tap(272, 231));
+        assert_eq!(app.settings().library_sort, LibrarySort::Date);
+        let _ = app.render();
+        assert_eq!(
+            titles(&app),
+            vec!["El motor propio de NeoReader", "Zeta", "Alfa"]
+        );
+        assert!(app.tap(272, 231));
+        assert_eq!(app.settings().library_sort, LibrarySort::Title);
+        let _ = app.render();
+
+        // List <-> Grid view toggle.
+        assert!(app.tap(632, 231));
+        assert_eq!(app.settings().library_view, LibraryView::Grid);
+        let grid = app.render();
+        assert!(grid.ink_ratio() > 0.001);
+        assert!(app.tap(632, 231));
+        assert_eq!(app.settings().library_view, LibraryView::List);
+        let _ = app.render();
+
+        // Filter screen reuses the on-screen keyboard, filters live and persists
+        // the query when returning to the library.
+        assert!(app.tap(978, 231));
+        assert!(app.library_filter_open);
+        let filter_screen = app.render();
+        assert!(filter_screen.ink_ratio() > 0.001);
+        assert!(app.tap(123, 1064)); // a
+        assert!(app.tap(1003, 1064)); // l
+        assert!(app.tap(453, 1064)); // f
+        assert_eq!(app.library_filter, "alf");
+        let _ = app.render();
+        assert_eq!(titles(&app), vec!["Alfa"]);
+        assert!(app.tap(172, 44)); // back to library, filter stays
+        assert!(!app.library_filter_open);
+        let _ = app.render();
+        assert_eq!(titles(&app), vec!["Alfa"]);
+        assert!(app.tap(978, 231));
+        let _ = app.render();
+        assert!(app.tap(1078, 218)); // clear filter
+        assert!(app.library_filter.is_empty());
+        let _ = app.render();
+        assert_eq!(titles(&app).len(), 3);
+        assert!(app.tap(172, 44));
+        let _ = app.render();
+
+        // Filter result opens the matching book.
+        assert!(app.tap(978, 231));
+        let _ = app.render();
+        assert!(app.tap(123, 1064));
+        assert!(app.tap(1003, 1064));
+        assert!(app.tap(453, 1064));
+        let _ = app.render();
+        assert!(app.tap(618, 345));
+        assert_eq!(app.screen(), Screen::Reader);
+        assert_eq!(app.reader_state().unwrap().book.metadata.title, "Alfa");
+        assert!(!app.library_filter_open);
+        drop(app);
+
+        // Library sort/view persist in settings.tsv.
+        let data2 = root.join("data2");
+        let mut app2 = App::new(AppConfig::new(&library, &data2)).unwrap();
+        let _ = app2.render();
+        app2.tap(618, 802);
+        let _ = app2.render();
+        app2.tap(632, 231);
+        app2.tap(272, 231);
+        app2.tap(272, 231);
+        app2.tap(272, 231);
+        assert_eq!(app2.settings().library_view, LibraryView::Grid);
+        assert_eq!(app2.settings().library_sort, LibrarySort::Date);
+        drop(app2);
+        let app3 = App::new(AppConfig::new(&library, &data2)).unwrap();
+        assert_eq!(app3.settings().library_view, LibraryView::Grid);
+        assert_eq!(app3.settings().library_sort, LibrarySort::Date);
+        let saved = fs::read_to_string(data2.join("settings.tsv")).unwrap();
+        assert!(saved.contains("library_sort\tdate"));
+        assert!(saved.contains("library_view\tgrid"));
         let _ = fs::remove_dir_all(&root);
     }
 

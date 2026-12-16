@@ -12,8 +12,9 @@ pub mod markup;
 pub mod render;
 
 pub use book::{
-    open_book, open_book_bytes, read_book_metadata, search_book, Block, BlockKind, Book,
-    BookFormat, BookMetadata, SearchHit, TocEntry,
+    open_book, open_book_bytes, read_book_cover, read_book_metadata, search_book, Block, BlockKind,
+    BlockStyle, Book, BookFormat, BookMetadata, ImageData, SearchHit, StyleRange, TextAlign,
+    TocEntry,
 };
 pub use error::{EngineError, Result};
 pub use layout::{

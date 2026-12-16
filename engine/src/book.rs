@@ -380,6 +380,94 @@ pub fn open_book_bytes(name: &str, data: &[u8]) -> Result<Book> {
     }
 }
 
+/// Extract the EPUB cover image (EPUB3 `cover-image`, EPUB2 `<meta name="cover">`
+/// or a manifest fallback with `cover` in its id/href) without parsing the
+/// spine. Returns `None` for non-EPUB files or EPUBs without an image cover.
+pub fn read_book_cover(path: impl AsRef<Path>) -> Option<ImageData> {
+    let path = path.as_ref();
+    if !path
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("epub"))
+    {
+        return None;
+    }
+    let data = fs::read(path).ok()?;
+    read_epub_cover_bytes(&data)
+}
+
+fn read_epub_cover_bytes(data: &[u8]) -> Option<ImageData> {
+    let mut archive = ZipArchive::new(Cursor::new(data)).ok()?;
+    let container = read_zip_entry(&mut archive, "META-INF/container.xml").ok()?;
+    let container_text = String::from_utf8_lossy(&container);
+    let mut opf_path = None;
+    for event in tokenize(&container_text) {
+        if let MarkupEvent::Start { name, attrs, .. } = event {
+            if name == "rootfile" {
+                if let Some(path) = attr(&attrs, "full-path") {
+                    opf_path = Some(path.to_string());
+                    break;
+                }
+            }
+        }
+    }
+    let opf_path = opf_path?;
+    let opf = read_zip_entry(&mut archive, &opf_path).ok()?;
+    let opf_text = String::from_utf8_lossy(&opf);
+    let mut items: HashMap<String, String> = HashMap::new();
+    let mut cover_id: Option<String> = None;
+    let mut cover_property: Option<String> = None;
+    let mut fallback: Option<String> = None;
+    for event in tokenize(&opf_text) {
+        if let MarkupEvent::Start { name, attrs, .. } = event {
+            match name.as_str() {
+                "meta" if attr(&attrs, "name").is_some_and(|v| v.eq_ignore_ascii_case("cover")) => {
+                    if let Some(content) = attr(&attrs, "content") {
+                        cover_id = Some(content.to_string());
+                    }
+                }
+                "item" => {
+                    let (Some(id), Some(href)) = (attr(&attrs, "id"), attr(&attrs, "href")) else {
+                        continue;
+                    };
+                    items.insert(id.to_string(), href.to_string());
+                    let properties = attr(&attrs, "properties")
+                        .unwrap_or("")
+                        .to_ascii_lowercase();
+                    if properties
+                        .split_whitespace()
+                        .any(|property| property == "cover-image")
+                    {
+                        cover_property = Some(href.to_string());
+                    }
+                    let media_type = attr(&attrs, "media-type")
+                        .unwrap_or("")
+                        .to_ascii_lowercase();
+                    let href_lower = href.to_ascii_lowercase();
+                    let is_image = media_type.starts_with("image/")
+                        || href_lower.ends_with(".png")
+                        || href_lower.ends_with(".jpg")
+                        || href_lower.ends_with(".jpeg");
+                    if is_image
+                        && fallback.is_none()
+                        && (id.to_ascii_lowercase().contains("cover")
+                            || href_lower.contains("cover"))
+                    {
+                        fallback = Some(href.to_string());
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    let href = cover_property
+        .or_else(|| cover_id.and_then(|id| items.get(&id).cloned()))
+        .or(fallback)?;
+    let image_path = resolve_href(&opf_path, &href);
+    let bytes = read_zip_entry(&mut archive, &image_path).ok()?;
+    decode_image(&bytes)
+}
+
 fn title_from_name(name: &str) -> String {
     Path::new(name)
         .file_stem()
@@ -1356,7 +1444,7 @@ mod tests {
             .write_all(
                 br#"<package><metadata><title>Con imagen</title></metadata><manifest>
                 <item id="ch1" href="text/ch1.xhtml" media-type="application/xhtml+xml"/>
-                <item id="pic" href="images/pixel.png" media-type="image/png"/>
+                <item id="cover-image" href="images/pixel.png" media-type="image/png" properties="cover-image"/>
                 </manifest><spine><itemref idref="ch1"/></spine></package>"#,
             )
             .unwrap();
@@ -1371,6 +1459,9 @@ mod tests {
             .unwrap();
         writer.write_all(&png).unwrap();
         let archive = writer.finish().unwrap().into_inner();
+        let cover = read_epub_cover_bytes(&archive).unwrap();
+        assert_eq!((cover.width, cover.height), (2, 2));
+        assert_eq!(cover.gray, vec![10, 20, 30, 40]);
         let book = open_book_bytes("imagen.epub", &archive).unwrap();
         assert_eq!(book.blocks.len(), 3);
         assert_eq!(book.blocks[0].kind, BlockKind::Heading(1));
