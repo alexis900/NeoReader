@@ -8,6 +8,10 @@ Todas las versiones notables se documentan aquí. El formato sigue
 
 ### Added
 
+- ADR 0001 de motor de lectura: recomendación de no escribir un motor desde
+  cero para el MVP, mantener KOReader detrás de `services/reader.lua` y
+  evaluar primero adaptadores a motores existentes si se busca independencia.
+
 - Auditoría técnica inicial de KOReader `v2026.07.1` en Kindle PaperWhite 5:
   arquitectura, módulos, widgets, navegación, refresco E-Ink, plugins,
   biblioteca y lector.

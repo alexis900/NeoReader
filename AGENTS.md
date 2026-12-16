@@ -25,7 +25,9 @@ NeoServer, backend, sincronización ni servicios externos.
    hipótesis o pendiente de comprobación.
 4. **Motor intacto.** No se modifican `frontend/document/` ni la lógica de
    lectura (`ReaderView`, `ReaderRolling`, `ReaderPaging`, etc.) salvo decisión
-   explícita y justificada.
+   explícita y justificada. No se escribe un motor de lectura desde cero sin
+   una decisión de producto documentada; ver
+   `docs/decisions/0001-motor-de-lectura.md`.
 5. **No reinventar widgets.** Se reutilizan `UIManager`, `WidgetContainer`,
    `InputContainer`, `Button`, `IconButton`, `TitleBar`, `Menu`, `BookList`,
    `FileChooser`, `TouchMenu`, `ConfigDialog`, `KeyValuePage`, `ListView`,

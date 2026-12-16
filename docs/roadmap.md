@@ -63,3 +63,7 @@ Solo si el producto lo decide. La frontera `services/reader.lua` y el
 adaptador actual permiten sustituir el motor sin reescribir toda la aplicación,
 pero el coste real es alto (render, paginación, selección, anotaciones, caché,
 E-Ink y migración de datos). Ver `docs/engine-port.md`.
+
+**Decisión vigente:** no escribir un motor desde cero para el MVP. Si se busca
+independencia, evaluar primero un adaptador a otro motor existente; ver
+`docs/decisions/0001-motor-de-lectura.md`.

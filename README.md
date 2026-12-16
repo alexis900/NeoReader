@@ -45,6 +45,7 @@ motor y tema, además de activar/desactivar el autoarranque de NeoReader:
 | [Arquitectura de KOReader](docs/architecture.md) | Arranque, directorios, ventanas, widgets, eventos, refresco, plugins, biblioteca y lector |
 | [Opciones de integración](docs/integration-options.md) | Comparativa plugin / app independiente / fork; recomendación |
 | [Frontera de motor](docs/engine-port.md) | Cómo dejar abierta la opción de cambiar de motor |
+| [ADR 0001: motor de lectura](docs/decisions/0001-motor-de-lectura.md) | Por qué no escribir un motor desde cero y cuándo reconsiderarlo |
 | [Reutilización de interfaz](docs/ui-reuse.md) | Home, biblioteca, explorador, colecciones, lector, marcadores, estadísticas y ajustes |
 | [Diseño de NeoReader](docs/neoreader-design.md) | Estructura modular propuesta, servicios y router |
 | [E-Ink](docs/eink.md) | Refresco parcial, memoria, animaciones y navegación rápida |

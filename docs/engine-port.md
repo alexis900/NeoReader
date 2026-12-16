@@ -20,7 +20,8 @@ Hay que distinguir dos cambios muy distintos:
 
 La auditoría no demuestra que el segundo cambio sea barato. Lo que sí puede
 hacerse ahora es **no cerrar la puerta**: aislar el motor detrás de una interfaz
-propia de NeoReader.
+propia de NeoReader. La evaluación de escribir un motor desde cero está en
+`docs/decisions/0001-motor-de-lectura.md`.
 
 ## 2. Frontera propuesta
 
