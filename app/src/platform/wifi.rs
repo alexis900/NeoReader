@@ -123,6 +123,14 @@ pub struct WifiNetwork {
     pub known: bool,
     pub netid: Option<u32>,
     pub key_mgmt: String,
+    pub in_range: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SavedNetwork {
+    pub netid: u32,
+    pub ssid: String,
+    pub secured: bool,
 }
 
 fn lipc_get_string(property: &str) -> Option<String> {
@@ -259,6 +267,7 @@ fn parse_networks(output: &str) -> Vec<WifiNetwork> {
                 .get("netid")
                 .and_then(|value| value.parse::<u32>().ok()),
             key_mgmt: block.get("key_mgmt").cloned().unwrap_or_default(),
+            in_range: true,
         };
         if let Some(existing) = networks.iter_mut().find(|item| item.ssid == network.ssid) {
             if network.signal > existing.signal {
@@ -276,6 +285,44 @@ fn parse_networks(output: &str) -> Vec<WifiNetwork> {
             .then_with(|| a.ssid.to_lowercase().cmp(&b.ssid.to_lowercase()))
     });
     networks
+}
+
+fn parse_saved_profiles(output: &str) -> Vec<SavedNetwork> {
+    let mut profiles: Vec<SavedNetwork> = Vec::new();
+    for block in parse_hash_blocks(output) {
+        let ssid = block.get("essid").cloned().unwrap_or_default();
+        let Some(netid) = block
+            .get("netid")
+            .and_then(|value| value.parse::<u32>().ok())
+        else {
+            continue;
+        };
+        if ssid.is_empty() {
+            continue;
+        }
+        profiles.push(SavedNetwork {
+            netid,
+            ssid,
+            secured: block.get("secured").is_some_and(|value| value == "yes"),
+        });
+    }
+    profiles.sort_by(|a, b| {
+        a.ssid
+            .to_lowercase()
+            .cmp(&b.ssid.to_lowercase())
+            .then_with(|| a.netid.cmp(&b.netid))
+    });
+    profiles.dedup_by(|a, b| a.ssid.eq_ignore_ascii_case(&b.ssid));
+    profiles
+}
+
+/// Read saved Wi-Fi profiles from `wifid` (without exposing PSKs).
+pub fn saved_networks() -> Result<Vec<SavedNetwork>, String> {
+    if !Path::new("/usr/bin/lipc-hash-prop").exists() {
+        return Ok(Vec::new());
+    }
+    let output = hash_read("profileData").ok_or_else(|| "no profileData from wifid".to_string())?;
+    Ok(parse_saved_profiles(&output))
 }
 
 /// Trigger a wifid scan and return deduplicated visible networks sorted by signal.
@@ -410,6 +457,31 @@ mod tests {
         assert_eq!(profile_smethod(false, "WPA3-PSK"), "sae");
         assert_eq!(profile_smethod(false, "SAE WPA2-PSK"), "wpa2");
         assert_eq!(profile_smethod(false, ""), "wpa2");
+    }
+
+    #[test]
+    fn parses_saved_profiles_without_psk() {
+        let text = r#"Hash Index: 0
+    netid = (2)
+    essid = "AMP_Home"
+    secured = "yes"
+    smethod = "wpa2"
+    psk = "deadbeef"
+
+Hash Index: 1
+    netid = (5)
+    essid = "Café"
+    secured = "no"
+    smethod = "open"
+"#;
+        let profiles = parse_saved_profiles(text);
+        assert_eq!(profiles.len(), 2);
+        assert_eq!(profiles[0].ssid, "AMP_Home");
+        assert_eq!(profiles[0].netid, 2);
+        assert!(profiles[0].secured);
+        assert_eq!(profiles[1].ssid, "Café");
+        assert_eq!(profiles[1].netid, 5);
+        assert!(!profiles[1].secured);
     }
 
     #[test]

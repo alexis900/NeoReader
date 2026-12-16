@@ -261,18 +261,30 @@ impl App {
             self.wifi_networks.clear();
             return;
         }
-        match platform::wifi::scan_networks() {
-            Ok(list) => {
-                self.wifi_networks = list;
-                self.wifi_scan_page = 0;
-                if self.wifi_networks.is_empty() {
-                    self.wifi_message = Some(self.t("settings.wifi_no_networks").to_string());
+        let mut list = platform::wifi::scan_networks().unwrap_or_default();
+        for profile in platform::wifi::saved_networks().unwrap_or_default() {
+            if let Some(existing) = list.iter_mut().find(|item| item.ssid == profile.ssid) {
+                existing.known = true;
+                if existing.netid.is_none() {
+                    existing.netid = Some(profile.netid);
                 }
+            } else {
+                list.push(WifiNetwork {
+                    ssid: profile.ssid,
+                    signal: 0,
+                    max_signal: 5,
+                    secured: profile.secured,
+                    known: true,
+                    netid: Some(profile.netid),
+                    key_mgmt: String::new(),
+                    in_range: false,
+                });
             }
-            Err(_) => {
-                self.wifi_networks.clear();
-                self.wifi_message = Some(self.t("settings.wifi_no_networks").to_string());
-            }
+        }
+        self.wifi_networks = list;
+        self.wifi_scan_page = 0;
+        if self.wifi_networks.is_empty() {
+            self.wifi_message = Some(self.t("settings.wifi_no_networks").to_string());
         }
     }
 

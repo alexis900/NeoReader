@@ -225,6 +225,7 @@ fn wifi_networks_selection_password_and_results() {
             known: true,
             netid: Some(4),
             key_mgmt: "WPA2 PSK".into(),
+            in_range: true,
         },
         WifiNetwork {
             ssid: "Casa".into(),
@@ -234,6 +235,7 @@ fn wifi_networks_selection_password_and_results() {
             known: false,
             netid: None,
             key_mgmt: "WPA2 PSK".into(),
+            in_range: true,
         },
         WifiNetwork {
             ssid: "Bar".into(),
@@ -243,6 +245,7 @@ fn wifi_networks_selection_password_and_results() {
             known: false,
             netid: None,
             key_mgmt: String::new(),
+            in_range: true,
         },
     ];
     let screen = app.render();
@@ -309,6 +312,7 @@ fn wifi_networks_selection_password_and_results() {
         known: true,
         netid: Some(4),
         key_mgmt: "WPA2 PSK".into(),
+        in_range: true,
     }];
     let _ = app.render();
     assert!(app.tap(1034, 620));
@@ -329,5 +333,35 @@ fn wifi_networks_selection_password_and_results() {
     app.wifi_networks.clear();
     let disabled = app.render();
     assert!(disabled.ink_ratio() > 0.001);
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn wifi_networks_shows_saved_out_of_range() {
+    let root = temp_dir("wifi-saved");
+    let library = root.join("library");
+    let data = root.join("data");
+    fs::create_dir_all(&library).unwrap();
+    let mut app = App::new(AppConfig::new(&library, &data)).unwrap();
+    app.screen = Screen::Settings;
+    app.settings_section = SettingsSection::Network;
+    app.subpage = Some(SettingsSubpage::WifiNetworks);
+    app.wifi_status.enabled = true;
+    app.wifi_networks = vec![WifiNetwork {
+        ssid: "Guardada".into(),
+        signal: 0,
+        max_signal: 5,
+        secured: true,
+        known: true,
+        netid: Some(7),
+        key_mgmt: String::new(),
+        in_range: false,
+    }];
+    let screen = app.render();
+    assert!(screen.ink_ratio() > 0.001);
+    assert!(app.tap(1034, 620));
+    let forget = app.take_wifi_forget_request().unwrap();
+    assert_eq!(forget.netid, 7);
+    assert_eq!(forget.ssid, "Guardada");
     let _ = fs::remove_dir_all(&root);
 }

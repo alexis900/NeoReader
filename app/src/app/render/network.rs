@@ -215,11 +215,17 @@ impl App {
                         let text_width = content_w - if can_forget { 290 } else { 150 };
                         let ssid = self.truncate_text(&network.ssid, text_width as f32, 30.0, true);
                         self.draw_text(bmp, &ssid, rect.x + 28, rect.y + 48, 30.0, true, 0);
-                        let signal = self.tf(
-                            "settings.wifi_signal",
-                            &[&network.signal.to_string(), &network.max_signal.to_string()],
-                        );
-                        let security = if network.known {
+                        let signal = if network.in_range {
+                            self.tf(
+                                "settings.wifi_signal",
+                                &[&network.signal.to_string(), &network.max_signal.to_string()],
+                            )
+                        } else {
+                            self.t("settings.wifi_no_signal").to_string()
+                        };
+                        let security = if !network.in_range {
+                            self.t("settings.wifi_saved")
+                        } else if network.known {
                             self.t("settings.wifi_known")
                         } else if network.secured {
                             self.t("settings.wifi_secured")
