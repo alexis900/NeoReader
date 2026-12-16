@@ -6,6 +6,14 @@ Todas las versiones notables se documentan aquí. El formato sigue
 
 ## [Unreleased]
 
+### Added
+
+- **Logo y capturas de ejemplo para el repositorio:** logo vectorial y PNG en
+  `docs/assets/logo.{svg,png}`; galería de capturas E-Ink 1236 × 1648 de la
+  app en `docs/screenshots/` (Home, Biblioteca, Lector, Ajustes rápidos, Redes
+  Wi-Fi y Modo avión) enlazada desde `README.md` y `docs/app.md`; `.gitignore`
+  permite el logo versionado y mantiene las capturas locales de verificación.
+
 ## [0.12.0] - 2026-12-16
 
 ### Added

@@ -48,9 +48,10 @@ El plugin `NeoReader.koplugin` se conserva como código histórico de las fases
    justificarse.
 9. **Sin secretos.** Nunca se versionan claves, certificados, tokens, `.env`
    reales ni contraseñas. La auditoría del Kindle es en modo solo lectura.
-10. **Imágenes fuera de Git.** Las capturas y PGM de verificación
-    (`docs/assets/*.png`, `*.pgm`) quedan en local y no se suben a GitHub de
-    momento. Los binarios y `target/` tampoco se versionan.
+10. **Imágenes de documentación.** Las capturas y PGM de verificación
+    (`docs/assets/*.png`, `*.pgm`) quedan en local y no se suben a GitHub; las
+    capturas de ejemplo curadas viven en `docs/screenshots/` y el logo en
+    `docs/assets/logo.{svg,png}`. Los binarios y `target/` tampoco se versionan.
 11. **Documentación viva.** Todo cambio de arquitectura, alcance, seguridad o
     diseño actualiza su documento y `CHANGELOG.md`.
 12. **Idioma.** Documentación y producto en español. Identificadores, rutas y
@@ -91,7 +92,8 @@ docs/
 │   ├── 0002-motor-rust-desde-cero.md
 │   ├── 0003-aplicacion-autonoma-rust.md
 │   └── 0004-versionado-y-release.md
-├── assets/                    # capturas locales de verificación
+├── assets/                    # logo versionado y capturas locales de verificación
+├── screenshots/               # capturas de ejemplo versionadas de la app
 └── audits/
     ├── koreader-2026.07.1.md  # informe completo de auditoría histórica
     ├── entrega-0.2.0.md       # verificación histórica de app y motor 0.2.0

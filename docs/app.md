@@ -42,6 +42,13 @@ app/
 └── ...
 ```
 
+## Capturas
+
+Capturas E-Ink de ejemplo (1236 × 1648, NeoReader 0.12.0) versionadas en
+`docs/screenshots/`: Home, Biblioteca, Lector, Ajustes rápidos, Redes Wi-Fi y
+Modo avión. El logo del proyecto está en `docs/assets/logo.svg` y
+`docs/assets/logo.png`.
+
 ## Pantallas propias
 
 - **Home:** título, estado de lectura reciente, accesos a Biblioteca y Ajustes

@@ -3,8 +3,9 @@
 /engine/target/
 *.pgm
 
-# Capturas locales no versionadas
+# Capturas locales no versionadas (las de ejemplo viven en docs/screenshots/)
 /docs/assets/*.png
+!/docs/assets/logo.png
 
 # Secretos y datos locales
 .env
