@@ -2,17 +2,17 @@
 
 NeoReader es una aplicación de lectura autónoma para Kindle escrita en Rust.
 No es compatible con KOReader: no usa complementos, widgets, ajustes, sidecars
-ni datos de KOReader. `engine/` (`neoreader-engine 0.9.0`) hace la lectura,
-maquetación, paginación y render; `app/` (`neoreader-app 0.9.0`) implementa su
+ni datos de KOReader. `engine/` (`neoreader-engine 0.9.1`) hace la lectura,
+maquetación, paginación y render; `app/` (`neoreader-app 0.9.1`) implementa su
 propia interfaz, biblioteca, persistencia y acceso a framebuffer/evdev.
 
 ## Estado
 
-**0.9.0.** Aplicación autónoma Rust `neoreader 0.9.0` con pantallas propias
+**0.9.1.** Aplicación autónoma Rust `neoreader 0.9.1` con pantallas propias
 (Home, Biblioteca, Lector, Ajustes), datos bajo `/mnt/us/neoreader/data/`,
 framebuffer
 directo con ioctls mxcfb MTK y entrada táctil evdev. Motor `neoreader-engine
-0.9.0`: TXT/HTML/XHTML/EPUB sin DRM, portada EPUB, TOC (NCX/encabezados), búsqueda, layout,
+0.9.1`: TXT/HTML/XHTML/EPUB sin DRM, portada EPUB, TOC (NCX/encabezados), búsqueda, layout,
 paginación, render a bitmap de 8 bits/PGM y primitivas de texto/rectángulos.
 Binarios estáticos ARMv7 (`armv7-unknown-linux-musleabihf`) para Kindle
 PaperWhite 5 (1236 × 1648, 300 dpi). Sin NeoServer, backend ni sincronización.
@@ -55,11 +55,15 @@ El plugin `NeoReader.koplugin` se conserva como código histórico de las fases
     diseño actualiza su documento y `CHANGELOG.md`.
 12. **Idioma.** Documentación y producto en español. Identificadores, rutas y
     código en inglés.
-13. **Licencia pendiente.** KOReader es AGPLv3. No se copia código de KOReader
+13. **Módulos pequeños.** Ningún fichero fuente `.rs` debe superar 500–600
+    líneas; dividir por responsabilidad en `app/src/app/`, `app/src/icons/`,
+    `engine/src/book/` y `engine/src/layout/` (mantener tests en módulos
+    propios cuando el fichero crezca).
+14. **Licencia pendiente.** KOReader es AGPLv3. No se copia código de KOReader
     ni de terceros sin revisar antes las obligaciones de licencia. Las fuentes
     Droid Sans (Apache-2.0) y Liberation Serif/Mono (SIL OFL 1.1) embebidas
     conservan sus licencias en `engine/assets/`.
-14. **Versionado semántico y release.** `[workspace.package].version` es la
+15. **Versionado semántico y release.** `[workspace.package].version` es la
     única fuente de versión y los crates usan `version.workspace = true`.
     `0.0.x` interno, `0.x.0` hito funcional y `1.0.0` estable; tags anotados
     `vX.Y.Z`, `CHANGELOG.md` en `[Unreleased]` durante desarrollo y sección
@@ -80,8 +84,8 @@ docs/
 ├── risks.md                   # riesgos técnicos
 ├── roadmap.md                 # plan incremental
 ├── security.md                # restricciones y hallazgos de seguridad
-├── engine.md                  # motor Rust 0.9.0, CLI y build ARMv7
-├── app.md                     # aplicación autónoma 0.9.0
+├── engine.md                  # motor Rust 0.9.1, CLI y build ARMv7
+├── app.md                     # aplicación autónoma 0.9.1
 ├── decisions/
 │   ├── 0001-motor-de-lectura.md
 │   ├── 0002-motor-rust-desde-cero.md
@@ -91,7 +95,7 @@ docs/
 └── audits/
     ├── koreader-2026.07.1.md  # informe completo de auditoría histórica
     ├── entrega-0.2.0.md       # verificación histórica de app y motor 0.2.0
-    └── integracion-kindle-0.2.0.md # integración Kindle y verificaciones 0.3.0–0.9.0
+    └── integracion-kindle-0.2.0.md # integración Kindle y verificaciones 0.3.0–0.9.1
 ```
 
 ## Plan de trabajo futuro
