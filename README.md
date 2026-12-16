@@ -17,10 +17,13 @@ de 8 bits y el framebuffer del dispositivo.
 ## Aplicación autónoma 0.2.0
 
 - Crate `app/` (`neoreader-app 0.2.0`), binario estático `neoreader` ARMv7.
-- Pantallas propias: **Home**, **Biblioteca** y **Lector**.
+- Pantallas propias: **Home** (con **carrusel de libros y portadas**), **Biblioteca**, **Lector** (con **Índice/TOC**, **búsqueda**, **marcadores**, **subrayados**, **barra de progreso con salto por porcentaje** y ajustes de texto) y **Ajustes** (4 apartados grandes con subapartados, ajustes de texto y **refresco E-Ink Auto/Completo/Parcial**).
+- **Rendimiento:** caché LRU de 8 páginas renderizadas, marcas incrementales de búsqueda/subrayado, escaneo rápido de metadatos EPUB y CLI `neoreader-engine bench`.
+- **i18n ES/EN** con catálogos JSON en `app/locale/` y cambio de idioma en Ajustes → Sistema.
 - Biblioteca propia: escanea TXT, HTML/XHTML y EPUB sin usar KOReader.
-- Progreso y último libro en `/mnt/us/neoreader/data/` (`progress.tsv` y
-  `last_read.txt`).
+- Datos propios en `/mnt/us/neoreader/data/`: progreso (`progress.tsv`),
+  último libro (`last_read.txt`), ajustes (`settings.tsv`), marcadores
+  (`bookmarks.tsv`) y subrayados (`highlights.tsv`).
 - Framebuffer directo `/dev/fb0` (mxcfb MTK) y entrada táctil evdev; sin
   `fbink` ni módulos de KOReader.
 - CLI de pruebas: `--snapshot`, `--open`, `--page`, `--tap`, `--list`, `--once`.
@@ -33,7 +36,7 @@ de 8 bits y el framebuffer del dispositivo.
 - Formatos: TXT, HTML/XHTML y EPUB sin DRM.
 - Propio: parser TXT/HTML/EPUB/OPF/spine/NCX, índice TOC, búsqueda
   insensible a mayúsculas, layout, paginación, composición de glifos en bitmap
-  de 8 bits, primitivas de UI y salida PGM.
+  de 8 bits, primitivas de UI, resaltado de búsqueda/subrayados y salida PGM.
 - Dependencias mínimas: `fontdue` (rasterizado TrueType) y `zip` (ZIP/DEFLATE).
 - CLI: `info`, `pages`, `toc`, `search`, `text`, `render`.
 - Verificado en Kindle (binario estático ARMv7) con el EPUB de ejemplo:
@@ -130,6 +133,7 @@ en GitHub de momento.
 | [Seguridad](docs/security.md) | Restricciones, hallazgos y cambios de la demo |
 | [Auditoría completa](docs/audits/koreader-2026.07.1.md) | Informe técnico y verificación histórica del plugin |
 | [Verificación 0.2.0 en Kindle](docs/audits/entrega-0.2.0.md) | App autónoma y motor 0.2.0 ejecutados en PaperWhite 5 sin KOReader activo |
+| [Integración Kindle](docs/audits/integracion-kindle-0.2.0.md) | Autoarranque real, luz frontal, reposo, Wi-Fi, SSH y zonas táctiles |
 
 ## Estructura del workspace
 

@@ -1,0 +1,130 @@
+# Verificación de integración Kindle
+
+- **Fecha:** 2026-12-16
+- **Dispositivo:** Kindle PaperWhite 5 (`armv7l`, kernel 4.9.77-lab126, 1236 × 1648)
+- **Estado:** verificado en dispositivo real, incluido reinicio completo
+
+## Autoarranque real
+
+- KMC ejecuta `/mnt/us/emergency.sh` en `framework_ready`
+  (`/etc/upstart/kmc.conf`).
+- Con **Autoarranque NeoReader** activo, la app escribe:
+  - `/mnt/us/emergency.sh` (permisos `755`, marcador gestionado);
+  - `/mnt/us/neoreader/autostart.enabled`.
+- El hook espera 5 s y lanza `/mnt/us/documents/NeoReader.sh`.
+- Primero se validó con lanzamiento directo del hook y después con un
+  **reinicio real** (`reboot`).
+
+Evidencia tras el reinicio real (la IP DHCP pasó de `10.0.1.30` a
+`10.0.1.31`):
+
+```text
+SSH root@10.0.1.31:2222 respondió de nuevo
+uptime=153.77 182.23
+sshd pid=4887
+app: 4869 /mnt/us/neoreader/neoreader --library /mnt/us/documents --data-dir /mnt/us/neoreader/data
+framework: lab126_gui stop/waiting
+/mnt/us/emergency.sh                  -rwxrwxrwx 288
+/mnt/us/neoreader/autostart.enabled   -rwxrwxrwx 2
+```
+
+El framebuffer tras el reinicio mostraba la Home de NeoReader con el tema
+oscuro persistido, sin pasar por KOReader.
+
+## Luz frontal
+
+- Ajustes → Lectura lee `flIntensity` y `flMaxIntensity` de
+  `com.lab126.powerd`.
+- Botones `−`/`+` con paso 2 vía `lipc-set-prop -i com.lab126.powerd
+  flIntensity <nivel>`.
+- Valores reales verificados: `flIntensity=24`, `flMaxIntensity=24`,
+  `lipc-set-prop ... flIntensity 24` devolvió `rc=0` y el snapshot ARM mostró
+  `Luz frontal: 24 / 24`.
+
+## Reposo y suspensión propia
+
+- Ajustes → General incluye **Reposo automático** (Desactivado, 1, 5, 15,
+  30 min) y **Suspender ahora**.
+- El bucle de entrada usa `poll()` con timeout; al agotarse pinta la pantalla
+  de reposo propia, apaga la luz frontal y espera un toque para despertar,
+  restaurando el nivel de luz y redibujando la pantalla anterior.
+- El snapshot ARM de la pantalla de reposo se generó en el Kindle con
+  `--tap 618,930 --tap 618,1322` (tinta 0,69 %).
+
+## Zonas táctiles
+
+- Ajustes → Lectura permite **Zonas táctiles: Estándar / Invertidas**.
+- Se persiste en `settings.tsv` como `touch_zones\tstandard|inverted`.
+- Prueba de flujo: con zonas invertidas, en la página 2 el tercio derecho
+  retrocede a la página 1 y el tercio izquierdo avanza a la página 2.
+
+## Wi-Fi, SSH y salida al sistema
+
+- **Red → Wi-Fi:** estado real `Conectado`, SSID `AMP_HOME`, IP `10.0.1.28`
+  (antes del cambio DHCP), toggle con `com.lab126.wifid`.
+- **Red → SSH:** subapartado propio; Dropbear de NeoReader gestionado por la
+  app, puerto 2222, host key propia y reglas de iptables.
+- **Salir al sistema Kindle:** detiene app/SSH y rearranca `lab126_gui`.
+
+## Lector avanzado (verificación posterior)
+
+- Binario desplegado: `/mnt/us/neoreader/neoreader`, SHA-256
+  `1a5d3bc1e9b061f4283bf46e2364b2876bbfe01c6af3d705d434ef873cb5bf3e`.
+- App activa PID `22238`; Dropbear propio PID `22262` en `10.0.1.31:2222`.
+- Snapshots ARM en `/mnt/us/neoreader/verify-adv/` (1236 × 1648):
+  - `reader-progress.pgm`: lector con marcador activo (`Marcado`) y barra de
+    progreso `Página 1 / 2 · 50%`, tinta 8,78 %.
+  - `reader-highlight.pgm`: subrayado persistente de párrafo, tinta 9,14 %.
+  - `bookmarks.pgm`: lista de marcadores con extracto, página y Quitar, tinta
+    0,92 %.
+  - `search-hit.pgm`: resultado de búsqueda `rust` resaltado en gris sobre la
+    página, tinta 8,39 %.
+- Comparación host x86_64/ARMv7 ignorando solo la batería: 0–1 píxeles de
+  diferencia; los snapshots del Kindle muestran batería real `43%`.
+- `bookmarks.tsv` y `highlights.tsv` verificados en los directorios de prueba
+  del dispositivo.
+
+## Carrusel de portadas en Home (verificación posterior)
+
+- Binario desplegado: `/mnt/us/neoreader/neoreader`, SHA-256
+  `82b36fa89f960810b03e87141337c85c88a3fde3bb1a5b3f8f1b6401a831eaf5`.
+- App activa PID `24033`; Dropbear propio PID `24057` en `10.0.1.31:2222`.
+- Snapshots ARM en `/mnt/us/neoreader/verify-carousel/` (1236 × 1648):
+  - `home-2books.pgm`: carrusel con 2 portadas generadas centradas, tinta
+    2,53 %.
+  - `home-4books.pgm`: página 1/2 con 3 portadas y flecha siguiente, tinta
+    2,76 %.
+  - `home-page2.pgm`: página 2/2 con la cuarta portada centrada y flecha
+    anterior, tinta 1,91 %.
+- Comparación host x86_64/ARMv7 ignorando solo la zona de batería: **0
+  píxeles de diferencia** en las tres capturas; el Kindle muestra batería real
+  `43%`.
+
+## E-Ink y rendimiento (verificación posterior)
+
+- Binario desplegado: `/mnt/us/neoreader/neoreader`, SHA-256
+  `259e3f5241fe42238be925e723044b5f6f61a37352bf62173f1c9eb8f31b61ee`.
+- App activa PID `25287`; Dropbear propio PID `25311` en `10.0.1.31:2222`.
+- Snapshots ARM en `/mnt/us/neoreader/verify-eink/` (1236 × 1648):
+  - `settings-reading-auto.pgm` (`Refresco: Automático`),
+    `settings-reading-full.pgm` (`Refresco: Completo`) y
+    `settings-reading-partial.pgm` (`Refresco: Parcial`), con la sección
+    Pantalla E-Ink y el texto de ayuda sin solapes.
+  - `search-hit.pgm`: búsqueda resaltada tras render incremental sobre caché
+    (1 píxel de diferencia frente al host ignorando la batería).
+  - El Kindle muestra batería `41%` y luz frontal `24 / 24` (el host de
+    snapshot usa `0 / 24`, de ahí la diferencia de texto en esa fila).
+- Política de refresco y caché verificadas con tests: Auto parcial en cambios
+  de página y GC16 cada 8, Completo siempre GC16, Parcial rápido; caché LRU de
+  8 páginas con hits/misses y marcas incrementales idénticas al render directo.
+- Benchmark en EPUB reales (`alice.epub` + `epictetus.epub`, 1,4 MB, 1689
+  bloques, 220 páginas) en x86_64 release:
+  `meta 3,6 ms · open 8,0 ms · paginate 26,0 ms · render 6,0 ms · marks 2,5 ms`.
+
+## Pruebas
+
+```text
+cargo fmt --all --check                                OK
+cargo clippy --workspace --all-targets -- -D warnings  OK
+cargo test --workspace                                 35 tests OK
+```

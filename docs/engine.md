@@ -2,23 +2,39 @@
 
 `neoreader-engine` es el motor propio de NeoReader: lectura, maquetación,
 paginación y render de páginas en Rust, sin KOReader, crengine, MuPDF ni
-FreeType. La versión 0.2.0 añade índice TOC, búsqueda y primitivas de dibujo
-para que la aplicación autónoma pueda construir su propia interfaz.
+FreeType. La versión 0.2.0 añade índice TOC, búsqueda, primitivas de dibujo y marcado
+de páginas (resaltado de búsqueda y subrayados persistentes) para que la
+aplicación autónoma pueda construir su propia interfaz.
 
 ## Novedades 0.2.0 respecto a 0.1.0
 
 - **TOC EPUB:** lee el NCX declarado en el OPF y mapea cada `content src` al
   bloque de inicio de su documento del spine. Si no hay NCX, genera el índice a
   partir de los encabezados.
+- **Mapa bloque→página y carácter→página:** cada `Line` conserva
+  `block_index`; cada `PlacedGlyph` conserva `source_index` (posición del
+  carácter en el bloque original). `PagedBook` expone `first_block_on_page`,
+  `page_for_block`, `first_position_on_page` y `page_for_position` para TOC,
+  marcadores y repaginación conservando la posición exacta.
+- **Marcado incremental:** `HighlightRange { block_index, char_start, char_end }`,
+  `Engine::render_page_marked` y `Engine::apply_page_marks(bitmap, ...)` pintan
+  el fondo gris de búsqueda y subrayados sobre un bitmap ya renderizado, sin
+  volver a rasterizar glifos; la app lo usa con su caché LRU de páginas.
+- **Sonda rápida de metadatos:** `read_book_metadata(path)` obtiene título,
+  autor y formato; para EPUB solo lee `container.xml` y el OPF. La biblioteca
+  evita descomprimir el spine para escanear.
+- **Benchmark:** `neoreader-engine bench <libro>...` mide metadatos, open,
+  paginación, render base y marcas incrementales por libro y totales.
 - **Búsqueda:** `Book::search(query)` / `search_book` recorren todos los bloques
   sin distinguir mayúsculas, devuelven bloque, offsets de caracteres y un
-  extracto de contexto.
+  extracto de contexto; la app usa esos offsets para resaltar y saltar a la
+  página exacta.
 - **Primitivas UI:** `Bitmap::fill_rect`, `Engine::measure_text` y
   `Engine::draw_text` con primer plano configurable (texto negro o blanco sobre
   fondo invertido), reutilizando las fuentes embebidas y el rasterizado del
   motor.
-- **CLI:** nuevos comandos `toc <libro>` y `search <libro> <texto>`; `info`
-  informa del número de entradas de TOC.
+- **CLI:** nuevos comandos `toc <libro>`, `search <libro> <texto>` y
+  `bench <libro>...`; `info` informa del número de entradas de TOC.
 - Ejemplo EPUB actualizado con tres capítulos, NCX real y dos páginas de
   lectura en 1236 × 1648.
 
@@ -43,8 +59,8 @@ Fuera de 0.2.0:
 - Imágenes, CSS, fuentes incrustadas, ligaduras/shaping completo.
 - Justificación, partición silábica y búsqueda con índices.
 - PDF, DjVu, MOBI/AZW3, KFX y DRM.
-- Selección de texto, anotaciones, diccionario y navegación TOC en la UI
-  (la API TOC ya existe en el motor).
+- Selección libre de texto por rango arbitrario dentro del párrafo y
+  diccionario (marcadores y subrayados de párrafo ya están en la app).
 - Caché incremental de páginas y adaptador FFI/C ABI.
 
 ## Propio frente a dependencias
@@ -89,10 +105,14 @@ engine/
 Flujo:
 
 ```text
+read_book_metadata(path) → BookMetadata (sonda rápida Biblioteca)
 open_book(path) → Book { metadata, blocks, toc }
    ├─ book.search(query) → Vec<SearchHit>
    └─ Engine::paginate(book, LayoutConfig) → PagedBook
-        └─ Engine::render_page(doc, page) → Bitmap 1236×1648 gris 8 bits
+        ├─ Book::search(query) → coincidencias con bloque y offsets
+        ├─ Engine::render_page(doc, page) → Bitmap base cacheable
+        └─ Engine::apply_page_marks(bitmap, doc, page, búsqueda, subrayados)
+             → marcas incrementales sin re-rasterizar
              ├─ Bitmap::write_pgm
              └─ Engine::draw_text / Bitmap::fill_rect (UI de la app)
 ```
@@ -104,6 +124,7 @@ cargo run --release -p neoreader-engine -- --version
 cargo run --release -p neoreader-engine -- info engine/examples/sample.epub
 cargo run --release -p neoreader-engine -- toc engine/examples/sample.epub
 cargo run --release -p neoreader-engine -- search engine/examples/sample.epub "rust"
+cargo run --release -p neoreader-engine -- bench engine/examples/sample.epub
 cargo run --release -p neoreader-engine -- pages engine/examples/sample.epub
 cargo run --release -p neoreader-engine -- render engine/examples/sample.epub \
   --page 1 --out page-001.pgm
@@ -117,10 +138,12 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-- Motor: 15 tests unitarios + 6 de integración = 21.
-- Aplicación: 2 tests de flujo (Home → Biblioteca → Lector → página →
-  persistencia y reapertura).
-- Total workspace: 23 tests, clippy `-D warnings` y formato limpios.
+- Motor: 18 tests unitarios + 6 de integración = 24.
+- Aplicación: 11 tests de flujo (Home con carrusel de portadas → Biblioteca →
+  Lector → página, TOC, búsqueda con teclado ES/EN, marcadores, progreso,
+  subrayados, caché de páginas, política de refresco E-Ink, persistencia y
+  reapertura).
+- Total workspace: 35 tests, clippy `-D warnings` y formato limpios.
 - Ebook de ejemplo: 3 entradas TOC, búsqueda "rust", 14 bloques, 299 palabras,
   2 páginas en 1236 × 1648.
 - Verificado en Kindle con KOReader ausente de sus rutas activas; detalle en
@@ -145,7 +168,6 @@ Salidas estáticas:
 ## Próximos hitos del motor
 
 1. Imágenes y estilos básicos EPUB/HTML.
-2. Búsqueda/TOC en la UI del lector.
-3. Selección de texto, anotaciones y marcadores propios.
-4. Caché incremental de páginas y optimización de memoria.
-5. Endurecimiento con corpus de EPUB reales.
+2. Selección libre de texto por rango y anotaciones con notas.
+3. Caché persistente entre aperturas y optimización de memoria en PW5.
+4. Endurecimiento con corpus más amplio de EPUB reales.

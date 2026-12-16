@@ -9,7 +9,8 @@ propia interfaz, biblioteca, persistencia y acceso a framebuffer/evdev.
 ## Estado
 
 **0.2.0.** Aplicación autónoma Rust `neoreader 0.2.0` con pantallas propias
-(Home, Biblioteca, Lector), datos bajo `/mnt/us/neoreader/data/`, framebuffer
+(Home, Biblioteca, Lector, Ajustes), datos bajo `/mnt/us/neoreader/data/`,
+framebuffer
 directo con ioctls mxcfb MTK y entrada táctil evdev. Motor `neoreader-engine
 0.2.0`: TXT/HTML/XHTML/EPUB sin DRM, TOC (NCX/encabezados), búsqueda, layout,
 paginación, render a bitmap de 8 bits/PGM y primitivas de texto/rectángulos.
@@ -30,7 +31,8 @@ El plugin `NeoReader.koplugin` se conserva como código histórico de las fases
    `docs/decisions/0003-aplicacion-autonoma-rust.md`.
 3. **Aplicación autónoma.** La UI, la navegación, la biblioteca y la
    persistencia viven en `app/`; el estado propio se guarda solo en
-   `/mnt/us/neoreader/data/` (`progress.tsv`, `last_read.txt`).
+   `/mnt/us/neoreader/data/` (`progress.tsv`, `last_read.txt`, `settings.tsv`,
+   `bookmarks.tsv`, `highlights.tsv`).
 4. **Evidencia verificada.** No se inventan rutas, APIs ni comportamiento del
    dispositivo. Las afirmaciones técnicas deben citar código, prueba o lectura
    verificada del Kindle. Si algo no está verificado, se marca como pendiente.
