@@ -1,4 +1,4 @@
-//! NeoReader reading engine v0.5.1.
+//! NeoReader reading engine v0.6.0.
 //!
 //! Own implementation of TXT/HTML/EPUB text extraction, TOC, search, line
 //! breaking, pagination, 8-bit grayscale E-Ink page rendering and UI text

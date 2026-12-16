@@ -168,10 +168,24 @@ oscuro persistido, sin pasar por KOReader.
     `/tmp/opencode/library/lib` en el host), sin diferencias de layout.
 - Portada real EPUB3/EPUB2 y caché perezosa cubiertas por tests; 40 tests OK.
 
+## Release 0.6.0 (verificación posterior)
+
+- Binario desplegado: `/mnt/us/neoreader/neoreader`, SHA-256
+  `910cda8909269bd01832b5f49026300c9aba0b038f7460c43a3713f7574f7ac8`.
+- `neoreader --version` en el Kindle responde `neoreader 0.6.0`.
+- App activa PID `31756`; Dropbear propio PID `31780` en `10.0.1.31:2222`.
+- Snapshot ARM `/mnt/us/neoreader/verify-060/panel.pgm`: panel **Ajustes
+  rápidos** abierto desde el lector con luz frontal `24 / 24`, modo noche,
+  refresco E-Ink, perfil/tamaño, Wi-Fi activado, SSH activado, suspender y
+  Volver. Las diferencias con el host (`0 / 24`, Wi-Fi desactivado, batería
+  `41%`) son únicamente valores de estado; el layout coincide.
+- Test de flujo del panel (luz, noche, refresco, perfil, A±, Wi-Fi, SSH,
+  suspensión y persistencia) en verde; total 41 tests.
+
 ## Pruebas
 
 ```text
 cargo fmt --all --check                                OK
 cargo clippy --workspace --all-targets -- -D warnings  OK
-cargo test --workspace                                 40 tests OK
+cargo test --workspace                                 41 tests OK
 ```

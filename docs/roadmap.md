@@ -36,7 +36,7 @@
 - [x] CLI de snapshots y pruebas; 2 tests de flujo de la aplicación.
 - [x] Binario estático ARMv7 `neoreader` compilado para Kindle PaperWhite 5.
 
-## Próximos pasos (post-0.5.1)
+## Próximos pasos (post-0.6.0)
 
 - [ ] Verificación en Kindle despierto: ejecutar `neoreader --once` y capturar
   evidencia del framebuffer/evdev reales.
@@ -62,7 +62,7 @@
 - [x] Vista Lista (5/página) y Rejilla 3×3 (9/página).
 - [x] Portada real EPUB3/EPUB2 con `read_book_cover`, caché perezosa y
   visualización en Biblioteca y carrusel de Home.
-- [x] 40 tests en el workspace.
+- [x] 41 tests en el workspace.
 
 ## Lector avanzado (completado)
 
@@ -83,6 +83,8 @@
   fecha), filtro en vivo, vista lista/rejilla y portada real EPUB con caché.
 - [x] Release **0.5.1**: CI en GitHub Actions (fmt, clippy, tests, smoke CLI,
   build ARMv7 y Conventional Commits), `rust-toolchain.toml` y badge de CI.
+- [x] Release **0.6.0**: menú de ajustes rápidos desde el lector (luz, noche,
+  refresco E-Ink, perfil/tamaño, Wi-Fi, SSH, suspender).
 
 Ver `docs/engine.md`, `docs/app.md`,
 `docs/decisions/0002-motor-rust-desde-cero.md` y
