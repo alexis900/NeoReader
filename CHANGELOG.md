@@ -6,6 +6,21 @@ Todas las versiones notables se documentan aquí. El formato sigue
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-16
+
+### Added
+
+- **Menú de ajustes rápidos en el lector**: botón de engranaje en la barra
+  superior del lector que abre un panel sin salir del libro con:
+  - luz frontal (`−` / nivel / `+`);
+  - modo noche y refresco E-Ink (`Automático / Completo / Parcial`);
+  - perfil de lectura cíclico (`Compacto / Normal / Grande`), tamaño de letra
+    (`A−` / valor / `A+`);
+  - Wi-Fi y servidor SSH;
+  - **Suspender ahora** y cierre del panel.
+  Los cambios se aplican al momento, repaginan cuando corresponde y se
+  persisten en `settings.tsv`; `A±` pasa el perfil a `Custom`.
+
 ## [0.5.1] - 2026-12-16
 
 ### Added
