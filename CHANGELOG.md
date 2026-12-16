@@ -8,6 +8,23 @@ Todas las versiones notables se documentan aquí. El formato sigue
 
 ### Added
 
+- Motor de lectura propio en Rust `neoreader-engine 0.1.0` (`engine/`):
+  - lectura de TXT (UTF-8/Windows-1252), HTML/XHTML y EPUB sin DRM;
+  - tokenizador XML/HTML, contenedor/OPF/spine y decodificación de entidades
+    propios;
+  - layout, ajuste de palabras, estilos de encabezado y paginación determinista;
+  - render propio a bitmap de 8 bits en gris y salida PGM;
+  - fuentes Droid Sans regular/bold embebidas (Apache-2.0);
+  - CLI `neoreader-engine` (`info`, `pages`, `text`, `render`);
+  - 16 tests OK, `cargo clippy -D warnings` y `cargo fmt --check` limpios;
+  - binario estático ARMv7 (`armv7-unknown-linux-musleabihf`) ejecutado en el
+    Kindle PaperWhite 5: EPUB de ejemplo, 14 bloques, 306 palabras, 2 páginas
+    1236×1648 renderizadas a PGM;
+  - ADR 0002 y `docs/engine.md`. Las imágenes de verificación quedan en local
+    y no se suben a GitHub de momento.
+- Corrección de sombreado de `_` en bucles de Progreso/Marcadores y arnés
+  `tests/buttons.lua` para auditoría de botones.
+
 - Internacionalización de la UI con `i18n.lua` y catálogos JSON externos en
   `locale/es.json` y `locale/en.json`: detección automática desde el ajuste
   `language` de KOReader y override de desarrollo `NEOREADER_LANGUAGE`. Todas

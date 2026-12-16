@@ -1,18 +1,18 @@
 # NeoReader — Guía del repositorio
 
-NeoReader es una interfaz de usuario propia para Kindle que reutiliza KOReader
-como motor de lectura. Este repositorio contiene por ahora únicamente la
-auditoría técnica y la arquitectura de la primera fase; todavía no hay código
-de interfaz.
+NeoReader tiene una interfaz de usuario propia para Kindle y un motor de
+lectura propio en Rust (`engine/`, `neoreader-engine 0.1.0`) en desarrollo
+activo. La UI sigue usando KOReader v0.2.0 mientras el motor Rust avanza hacia
+paridad suficiente para integrarse en la pantalla de lectura.
 
 ## Estado
 
-**Fase 2 — UI funcional `v0.2.0`.** Base: KOReader `v2026.07.1` en
-Kindle Paperwhite 5 (`KindlePaperWhite5`, framebuffer 1236 × 1648, 300 dpi).
-Estrategia: plugin de KOReader (`NeoReader.koplugin`) con módulos propios
-desacoplados y el mínimo parcheo posible del core. Implementadas Home,
-Biblioteca, Colecciones, Progreso, Marcadores y Ajustes con datos reales de
-KOReader. Sin NeoServer, backend, sincronización ni servicios externos.
+**Fase 2 + motor `0.1.0`.** UI funcional `v0.2.0` como plugin de KOReader
+(`NeoReader.koplugin`) con Home, Biblioteca, Colecciones, Progreso, Marcadores y
+Ajustes; base KOReader `v2026.07.1` en Kindle Paperwhite 5 (`KindlePaperWhite5`,
+1236 × 1648, 300 dpi). Motor de lectura propio Rust `0.1.0` en `engine/`
+(TXT/HTML/EPUB, layout, paginación y render E-Ink/PGM propio), verificado en el
+Kindle como binario estático ARMv7. Sin NeoServer, backend ni sincronización.
 
 ## Reglas permanentes
 
@@ -23,11 +23,11 @@ KOReader. Sin NeoServer, backend, sincronización ni servicios externos.
    archivo, símbolo o lectura verificada del dispositivo.
 3. **No inventar APIs.** Si una función o ruta no está verificada, se marca como
    hipótesis o pendiente de comprobación.
-4. **Motor intacto.** No se modifican `frontend/document/` ni la lógica de
-   lectura (`ReaderView`, `ReaderRolling`, `ReaderPaging`, etc.) salvo decisión
-   explícita y justificada. No se escribe un motor de lectura desde cero sin
-   una decisión de producto documentada; ver
-   `docs/decisions/0001-motor-de-lectura.md`.
+4. **Motor.** La decisión vigente es crear un motor propio en Rust
+   (`engine/`, `neoreader-engine`), sin usar KOReader/crengine/MuPDF como
+   motor nuevo. La UI plugin sigue sobre KOReader hasta que exista adaptador.
+   Ver `docs/decisions/0002-motor-rust-desde-cero.md`. No se modifica
+   `frontend/document/` de KOReader en el dispositivo salvo decisión expresa.
 5. **No reinventar widgets.** Se reutilizan `UIManager`, `WidgetContainer`,
    `InputContainer`, `Button`, `IconButton`, `TitleBar`, `Menu`, `BookList`,
    `FileChooser`, `TouchMenu`, `ConfigDialog`, `KeyValuePage`, `ListView`,
@@ -86,12 +86,24 @@ docs/
 - No se abre una PR hasta que el usuario lo pida o la tarea esté lista para
   revisión.
 
-## Verificación de la fase actual
+## Verificación
 
-Al ser una fase exclusivamente documental no hay build ni tests de código. La
-verificación consiste en:
+Motor Rust:
 
-- revisar enlaces relativos y coherencia entre documentos;
-- comprobar que no se han incluido secretos ni rutas de credenciales;
-- contrastar las referencias a archivos y símbolos con la auditoría del Kindle;
-- mantener `CHANGELOG.md` actualizado.
+```bash
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+```
+
+Build Kindle (ELF estático ARMv7):
+
+```bash
+RLD="$(rustc --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin/rust-lld"
+CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_LINKER="$RLD" \
+  cargo build --release --workspace --target armv7-unknown-linux-musleabihf
+```
+
+UI Lua: revisar los enlaces de `docs/`, la sintaxis de `*.lua` con `luajit` y
+mantener `CHANGELOG.md` actualizado. Las capturas locales de `docs/assets/*.png`
+no se suben a GitHub de momento.

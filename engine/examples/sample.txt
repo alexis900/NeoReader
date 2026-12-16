@@ -1,0 +1,10 @@
+NeoReader Engine 0.1.0
+
+Este es un libro de prueba para el motor de lectura escrito desde cero en Rust.
+El texto se decodifica, se divide en párrafos, se ajusta a líneas según las métricas de la fuente y se reparte en páginas para la pantalla E-Ink.
+
+La maquetación no depende de KOReader ni de sus motores crengine o MuPDF. La v0.1.0 implementa su propio modelo de bloques, salto de línea, paginación, rasterizado de glifos y volcado en mapa de bits de 8 bits.
+
+Segundo párrafo de prueba con acentos: acción, corazón, lección, mañana, España y «comillas». También incluye palabras muy largas para comprobar el corte por caracteres: esternocleidomastoideo.
+
+Final del documento de ejemplo.

@@ -1,3 +1,11 @@
+# Build output y renderizados
+/target/
+/engine/target/
+*.pgm
+
+# Capturas locales no versionadas
+/docs/assets/*.png
+
 # Secretos y datos locales
 .env
 .env.*

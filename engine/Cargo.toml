@@ -1,0 +1,18 @@
+[package]
+name = "neoreader-engine"
+version = "0.1.0"
+edition = "2021"
+description = "NeoReader from-scratch reading engine: TXT/EPUB, pagination and E-Ink rendering"
+publish = false
+
+[lib]
+name = "neoreader_engine"
+path = "src/lib.rs"
+
+[[bin]]
+name = "neoreader-engine"
+path = "src/main.rs"
+
+[dependencies]
+fontdue = "0.9.5"
+zip = { version = "2.6.1", default-features = false, features = ["deflate"] }

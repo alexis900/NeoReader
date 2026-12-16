@@ -62,13 +62,14 @@
 - [ ] Adaptador de compatibilidad por versión de KOReader.
 - [ ] Documentación de instalación, actualización y vuelta atrás.
 
-## Fase 6 — Opcional: cambio de motor
+## Fase 6 — Motor de lectura propio Rust (v0.1.0, en curso)
 
-Solo si el producto lo decide. La frontera `services/reader.lua` y el
-adaptador actual permiten sustituir el motor sin reescribir toda la aplicación,
-pero el coste real es alto (render, paginación, selección, anotaciones, caché,
-E-Ink y migración de datos). Ver `docs/engine-port.md`.
+- [x] ADR 0002: decisión explícita de crear motor propio en Rust.
+- [x] `neoreader-engine 0.1.0`: TXT, HTML/XHTML y EPUB sin DRM.
+- [x] Parser EPUB/HTML, layout, paginación y render de 8 bits propios.
+- [x] CLI y pruebas; binario estático ARMv7 ejecutado en el Kindle.
+- [ ] Adaptador C ABI/LuaJIT y pantalla de lectura NeoReader con el motor.
+- [ ] Imágenes/CSS, selección, búsqueda, TOC y anotaciones.
+- [ ] Caché incremental y optimización de memoria en el PaperWhite 5.
 
-**Decisión vigente:** no escribir un motor desde cero para el MVP. Si se busca
-independencia, evaluar primero un adaptador a otro motor existente; ver
-`docs/decisions/0001-motor-de-lectura.md`.
+Ver `docs/engine.md` y `docs/decisions/0002-motor-rust-desde-cero.md`.

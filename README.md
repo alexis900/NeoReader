@@ -1,20 +1,41 @@
 # NeoReader
 
-- **Estado:** UI funcional `v0.2.0` desplegada y verificada en Kindle
+- **Estado:** UI funcional `v0.2.0` en Kindle + motor propio Rust `0.1.0`
 - **Base:** KOReader `v2026.07.1` en Kindle PaperWhite 5 (`KindlePaperWhite5`)
-- **Estrategia:** plugin de KOReader con arquitectura modular propia
-- **Alcance actual:** Home, Biblioteca, Colecciones, Progreso, Marcadores y Ajustes; sin NeoServer, backend ni sincronización
+- **Estrategia:** plugin de KOReader para la UI; motor de lectura Rust propio en `engine/`
+- **Alcance actual:** Home, Biblioteca, Colecciones, Progreso, Marcadores y Ajustes; motor TXT/HTML/EPUB con paginación y render E-Ink propio; sin NeoServer, backend ni sincronización
 
-NeoReader es la interfaz de usuario propia que se construye sobre el motor de
-lectura de KOReader. La v0.2.0 sustituye la navegación periférica de KOReader
-por pantallas propias en blanco y negro, reutilizando su motor, sus datos y sus
-widgets.
+NeoReader es una interfaz de usuario propia para Kindle con un motor de lectura
+propio en Rust. La UI v0.2.0 sustituye la navegación periférica de KOReader por
+pantallas en blanco y negro, reutilizando sus datos y widgets. El motor
+`neoreader-engine 0.1.0` ya lee TXT/HTML/EPUB, pagina y renderiza páginas de
+8 bits sin usar KOReader, crengine ni MuPDF.
+
+## Motor de lectura Rust 0.1.0
+
+- Ruta: `engine/` (workspace Cargo).
+- Formatos: TXT, HTML/XHTML y EPUB sin DRM.
+- Propio: parser TXT/HTML/EPUB, layout, paginación, composición de glifos en
+  bitmap de 8 bits y salida PGM.
+- Dependencias mínimas: `fontdue` (rasterizado TrueType) y `zip` (ZIP/DEFLATE).
+- Verificado en el Kindle con binario estático ARMv7 (`musleabihf`):
+  `El motor propio de NeoReader`, 306 palabras, 14 bloques, 2 páginas de
+  1236×1648 (21 y 15 líneas), renderizadas a PGM en el dispositivo.
+- Documentación: [docs/engine.md](docs/engine.md) y
+  [ADR 0002](docs/decisions/0002-motor-rust-desde-cero.md).
+
+```bash
+cargo test --workspace
+cargo run --release -p neoreader-engine -- info engine/examples/sample.epub
+cargo run --release -p neoreader-engine -- render engine/examples/sample.epub --page 1 --out page-001.pgm
+```
 
 ## Vistas de la v0.2.0
 
-### Home
+Las capturas de verificación se conservan en local en `docs/assets/` y no se
+suben al repositorio por el momento.
 
-![Home de NeoReader v0.2.0](docs/assets/neoreader-home.png)
+### Home
 
 Home en 1236 × 1648 con datos reales de KOReader: última lectura y progreso
 (`ReadHistory` + `DocSettings`), contadores de historial y colecciones
@@ -22,42 +43,33 @@ Home en 1236 × 1648 con datos reales de KOReader: última lectura y progreso
 
 ### Biblioteca
 
-![Biblioteca de NeoReader v0.2.0](docs/assets/neoreader-library.png)
-
 Reutiliza `FileChooser`/`BookList` de KOReader con filtro de documentos
 soportados. Si `home_dir` está vacía, abre `/mnt/us/documents`.
 
 ### Colecciones
-
-![Colecciones de NeoReader v0.2.0](docs/assets/neoreader-collections.png)
 
 Lista las colecciones de `ReadCollection`; al pulsar una se abre su detalle con
 los libros y se puede abrir cualquiera en el lector.
 
 ### Progreso
 
-![Progreso de NeoReader v0.2.0](docs/assets/neoreader-progress.png)
-
 Muestra el historial reciente con el porcentaje leído de cada libro desde
 `DocSettings`; pulsar un libro lo abre.
 
 ### Marcadores
-
-![Marcadores de NeoReader v0.2.0](docs/assets/neoreader-bookmarks.png)
 
 Resume las anotaciones guardadas en `DocSettings` para los libros del
 historial; pulsar un libro con anotaciones lo abre.
 
 ### Ajustes
 
-![Ajustes de NeoReader v0.2.0](docs/assets/neoreader-settings.png)
-
 Información del dispositivo, pantalla, motor y tema, con controles funcionales
 para activar/desactivar el autoarranque de NeoReader y el modo noche, además
 del botón Volver.
 
-La UI inglesa se puede ver en `docs/assets/neoreader-home-en.png`; por defecto
-sigue el ajuste `language` de KOReader.
+La UI inglesa se puede ver en local en `docs/assets/neoreader-home-en.png`; por
+defecto sigue el ajuste `language` de KOReader. Las imágenes no se versionan
+en GitHub de momento.
 
 ## Hallazgos que condicionan el diseño
 
@@ -82,7 +94,9 @@ sigue el ajuste `language` de KOReader.
 | [Arquitectura de KOReader](docs/architecture.md) | Arranque, directorios, ventanas, widgets, eventos, refresco, plugins, biblioteca y lector |
 | [Opciones de integración](docs/integration-options.md) | Comparativa plugin / app independiente / fork; recomendación |
 | [Frontera de motor](docs/engine-port.md) | Cómo dejar abierta la opción de cambiar de motor |
-| [ADR 0001: motor de lectura](docs/decisions/0001-motor-de-lectura.md) | Por qué no escribir un motor desde cero y cuándo reconsiderarlo |
+| [Motor Rust 0.1.0](docs/engine.md) | Arquitectura, formatos, layout, render, CLI, verificación y build ARMv7 |
+| [ADR 0001: motor de lectura](docs/decisions/0001-motor-de-lectura.md) | Evaluación histórica anterior a la decisión de motor propio |
+| [ADR 0002: motor Rust](docs/decisions/0002-motor-rust-desde-cero.md) | Decisión de crear el motor propio Rust 0.1.0 |
 | [Reutilización de interfaz](docs/ui-reuse.md) | Home, biblioteca, explorador, colecciones, lector, marcadores, estadísticas y ajustes |
 | [Diseño de NeoReader](docs/neoreader-design.md) | Estructura modular propuesta, servicios y router |
 | [E-Ink](docs/eink.md) | Refresco parcial, memoria, animaciones y navegación rápida |
@@ -122,6 +136,15 @@ NeoReader.koplugin/
     └── tokens.lua
 ```
 
+```text
+engine/
+├── Cargo.toml
+├── assets/            # DroidSans + licencia Apache-2.0
+├── examples/          # sample.txt y sample.epub
+├── src/               # book, markup, layout, render, error, lib, main
+└── tests/
+```
+
 ## Instalación en el Kindle (desarrollo)
 
 El plugin se copia en `/mnt/us/koreader/plugins/NeoReader.koplugin`. En la demo
@@ -135,5 +158,7 @@ La configuración modificada se respalda antes de cambiar en
 ## Reglas y licencia
 
 Las reglas de trabajo están en [AGENTS.md](AGENTS.md); los cambios en
-[CHANGELOG.md](CHANGELOG.md). Licencia pendiente de decisión: KOReader es
-AGPLv3 (`reader.lua`) y este repositorio no incorpora código de KOReader.
+[CHANGELOG.md](CHANGELOG.md). Licencia del proyecto pendiente de decisión:
+KOReader es AGPLv3 (`reader.lua`) y este repositorio no incorpora código de
+KOReader. Las fuentes Droid Sans embebidas conservan su licencia Apache-2.0 en
+`engine/assets/DROID_FONT_LICENSE.txt`.

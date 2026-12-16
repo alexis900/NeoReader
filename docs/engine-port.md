@@ -1,6 +1,12 @@
 # Frontera de motor y cambio futuro de motor
 
-La recomendación de la auditoría es **reutilizar KOReader como motor** y
+> Nota de estado: ADR 0002 ya decidió iniciar un motor propio Rust
+> (`neoreader-engine 0.1.0` en `engine/`). Este documento describe la frontera
+> `services/reader.lua` que permitirá conectar ese motor (u otro adaptador) sin
+> reescribir la UI. Hasta que exista el adaptador, la UI v0.2.0 sigue usando
+> KOReader.
+
+La recomendación de la auditoría era **reutilizar KOReader como motor** y
 sustituir la capa de interfaz. Eso no impide cambiar de idea más adelante, pero
 la opción de cambiar de motor debe diseñarse como una frontera explícita, no
 como una suposición.

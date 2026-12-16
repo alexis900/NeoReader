@@ -1,6 +1,7 @@
 # ADR 0001 — Motor de lectura: reutilizar KOReader o escribir uno desde cero
 
-- **Estado:** recomendada para el MVP; no se implementa un motor propio
+- **Estado:** superada por ADR 0002 (decisión explícita de motor propio Rust)
+  para la evolución del motor; se conserva como evaluación histórica
 - **Fecha:** 2026-12-16
 - **Contexto:** NeoReader v0.1.0 sobre KOReader `v2026.07.1` en Kindle PaperWhite 5
 - **Relacionado:** `docs/engine-port.md`, `docs/risks.md`, `docs/roadmap.md`
