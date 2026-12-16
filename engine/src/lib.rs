@@ -1,4 +1,4 @@
-//! NeoReader reading engine v0.2.0.
+//! NeoReader reading engine v0.3.0.
 //!
 //! Own implementation of TXT/HTML/EPUB text extraction, TOC, search, line
 //! breaking, pagination, 8-bit grayscale E-Ink page rendering and UI text
@@ -12,11 +12,11 @@ pub mod markup;
 pub mod render;
 
 pub use book::{
-    open_book, open_book_bytes, search_book, Block, BlockKind, Book, BookFormat, BookMetadata,
-    SearchHit, TocEntry,
+    open_book, open_book_bytes, read_book_metadata, search_book, Block, BlockKind, Book,
+    BookFormat, BookMetadata, SearchHit, TocEntry,
 };
 pub use error::{EngineError, Result};
-pub use layout::{LayoutConfig, Line, Page, PagedBook, PlacedGlyph};
+pub use layout::{HighlightRange, LayoutConfig, Line, Page, PagedBook, PlacedGlyph};
 pub use render::{Bitmap, Engine};
 
 pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");

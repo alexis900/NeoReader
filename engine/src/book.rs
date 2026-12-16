@@ -112,13 +112,22 @@ pub fn search_book(book: &Book, query: &str) -> Vec<SearchHit> {
         let haystack = block.text.to_lowercase();
         let chars: Vec<char> = block.text.chars().collect();
         let mut offset = 0;
+        let mut counted_byte = 0usize;
+        let mut counted_chars = 0usize;
         while offset <= haystack.len() {
             let Some(relative) = haystack[offset..].find(&needle) else {
                 break;
             };
             let byte_start = offset + relative;
             let byte_end = byte_start + needle.len();
-            let char_start = haystack[..byte_start].chars().count();
+            if byte_start >= counted_byte {
+                counted_chars += haystack[counted_byte..byte_start].chars().count();
+                counted_byte = byte_start;
+            } else {
+                counted_chars = haystack[..byte_start].chars().count();
+                counted_byte = byte_start;
+            }
+            let char_start = counted_chars;
             let char_end = char_start + needle_chars;
             hits.push(SearchHit {
                 block_index,
@@ -150,6 +159,94 @@ pub fn open_book(path: impl AsRef<Path>) -> Result<Book> {
     let data = fs::read(path)?;
     let name = path.to_string_lossy().to_string();
     open_book_bytes(&name, &data)
+}
+
+/// Read only the metadata needed by the library (fast EPUB probe reads just
+/// container.xml + OPF instead of unpacking every spine document).
+pub fn read_book_metadata(path: impl AsRef<Path>) -> Result<BookMetadata> {
+    let path = path.as_ref();
+    let name = path.to_string_lossy().to_string();
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    match ext.as_str() {
+        "txt" | "text" => Ok(BookMetadata {
+            title: title_from_name(&name),
+            author: None,
+            format: BookFormat::Text,
+        }),
+        "html" | "htm" | "xhtml" => Ok(BookMetadata {
+            title: title_from_name(&name),
+            author: None,
+            format: BookFormat::Html,
+        }),
+        "epub" => {
+            let data = fs::read(path)?;
+            let mut metadata = parse_epub_metadata(&data)?;
+            metadata.format = BookFormat::Epub;
+            Ok(metadata)
+        }
+        other => Err(EngineError::UnsupportedFormat(other.to_string())),
+    }
+}
+
+fn parse_epub_metadata(data: &[u8]) -> Result<BookMetadata> {
+    let mut archive = ZipArchive::new(Cursor::new(data))?;
+    let container = read_zip_entry(&mut archive, "META-INF/container.xml")?;
+    let container_text = String::from_utf8_lossy(&container);
+    let mut opf_path = None;
+    for event in tokenize(&container_text) {
+        if let MarkupEvent::Start { name, attrs, .. } = event {
+            if name == "rootfile" {
+                if let Some(path) = attr(&attrs, "full-path") {
+                    opf_path = Some(path.to_string());
+                    break;
+                }
+            }
+        }
+    }
+    let opf_path =
+        opf_path.ok_or_else(|| EngineError::InvalidBook("container.xml has no rootfile".into()))?;
+    let opf = read_zip_entry(&mut archive, &opf_path)?;
+    let opf_text = String::from_utf8_lossy(&opf);
+    let mut title = String::new();
+    let mut author = String::new();
+    let mut capture: Option<&'static str> = None;
+    for event in tokenize(&opf_text) {
+        match event {
+            MarkupEvent::Start {
+                name, self_closing, ..
+            } => match name.as_str() {
+                "title" if !self_closing => capture = Some("title"),
+                "creator" if !self_closing => capture = Some("author"),
+                _ => {}
+            },
+            MarkupEvent::Text(text) => match capture {
+                Some("title") => title.push_str(&text),
+                Some("author") => author.push_str(&text),
+                _ => {}
+            },
+            MarkupEvent::End { name } => {
+                if (capture == Some("title") && name == "title")
+                    || (capture == Some("author") && name == "creator")
+                {
+                    capture = None;
+                }
+            }
+        }
+    }
+    let title = title.trim();
+    Ok(BookMetadata {
+        title: if title.is_empty() {
+            "Untitled".to_string()
+        } else {
+            title.to_string()
+        },
+        author: Some(author.trim().to_string()).filter(|a| !a.is_empty()),
+        format: BookFormat::Epub,
+    })
 }
 
 pub fn open_book_bytes(name: &str, data: &[u8]) -> Result<Book> {
@@ -727,6 +824,21 @@ pub fn extract_html_blocks(markup: &str) -> Vec<Block> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_fast_epub_and_text_metadata() {
+        let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/sample.epub");
+        let fast = read_book_metadata(&sample).unwrap();
+        let full = open_book(&sample).unwrap().metadata;
+        assert_eq!(fast, full);
+        let text = read_book_metadata("cuento.txt").unwrap();
+        assert_eq!(text.title, "cuento");
+        assert_eq!(text.format, BookFormat::Text);
+        assert_eq!(
+            read_book_metadata("pagina.html").unwrap().format,
+            BookFormat::Html
+        );
+    }
 
     #[test]
     fn reads_utf8_text_with_bom_and_paragraphs() {

@@ -170,8 +170,9 @@ impl Framebuffer {
         if var.bits_per_pixel != 8 {
             unsafe { libc::close(fd) };
             return Err(format!(
-                "framebuffer is {} bpp; NeoReader 0.2.0 expects 8-bit grayscale",
-                var.bits_per_pixel
+                "framebuffer is {} bpp; NeoReader {} expects 8-bit grayscale",
+                var.bits_per_pixel,
+                env!("CARGO_PKG_VERSION")
             ));
         }
         if var.xres == 0 || var.yres == 0 || fix.line_length == 0 {

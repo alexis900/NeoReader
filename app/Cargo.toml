@@ -1,9 +1,9 @@
 [package]
 name = "neoreader-app"
-version = "0.2.0"
-edition = "2021"
+version.workspace = true
+edition.workspace = true
 description = "Standalone NeoReader application for Kindle (no KOReader dependency)"
-publish = false
+publish.workspace = true
 
 [lib]
 name = "neoreader_app"
@@ -14,5 +14,5 @@ name = "neoreader"
 path = "src/main.rs"
 
 [dependencies]
-neoreader-engine = { path = "../engine", version = "0.2.0" }
+neoreader-engine.workspace = true
 libc = "0.2"

@@ -4,7 +4,7 @@ use neoreader_engine::{
 
 #[test]
 fn reports_version() {
-    assert_eq!(ENGINE_VERSION, "0.2.0");
+    assert_eq!(ENGINE_VERSION, "0.3.0");
 }
 
 #[test]

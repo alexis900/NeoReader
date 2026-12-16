@@ -29,23 +29,45 @@
 ## Fase 7 — Aplicación autónoma Rust (0.2.0, completada)
 
 - [x] ADR 0003: aplicación Rust standalone sin KOReader.
-- [x] `neoreader-app 0.2.0` (`neoreader`): Home, Biblioteca y Lector propios.
+- [x] `neoreader-app 0.2.0` (`neoreader`): Home, Biblioteca, Lector y Ajustes propios.
 - [x] Biblioteca que escanea TXT, HTML/XHTML y EPUB.
 - [x] Persistencia propia en `/mnt/us/neoreader/data/`.
 - [x] Framebuffer `/dev/fb0` con ioctls mxcfb MTK y entrada táctil evdev.
 - [x] CLI de snapshots y pruebas; 2 tests de flujo de la aplicación.
 - [x] Binario estático ARMv7 `neoreader` compilado para Kindle PaperWhite 5.
 
-## Próximos pasos (post-0.2.0)
+## Próximos pasos (post-0.3.0)
 
 - [ ] Verificación en Kindle despierto: ejecutar `neoreader --once` y capturar
   evidencia del framebuffer/evdev reales.
-- [ ] Búsqueda y TOC del motor en pantallas propias del lector.
-- [ ] Ajustes propios (tamaño, márgenes, interlineado, tema).
+- [x] TOC y búsqueda de texto con teclado virtual en el lector.
+- [x] Ajustes propios de texto (tamaño, márgenes, interlineado).
 - [ ] Imágenes y estilos básicos en EPUB/HTML.
-- [ ] Gestión de energía/suspensión, arranque automático y refresco parcial.
-- [ ] Caché incremental y optimización de memoria en PaperWhite 5.
-- [ ] Endurecimiento con corpus de EPUB reales.
+- [x] Arranque automático real vía hook KMC, luz frontal, salida al sistema
+  Kindle y gestión de Wi-Fi/SSH desde Ajustes.
+- [x] Pantalla de reposo propia con reposo automático configurable y zonas
+  táctiles intercambiables.
+- [x] Refresco parcial configurable (Auto/Completo/Parcial) para el lector y
+  la interfaz.
+- [ ] Suspensión profunda del kernel y despertar programado.
+- [x] Caché LRU de páginas y marcas incrementales de búsqueda/subrayado.
+- [x] Escaneo rápido de metadatos EPUB y benchmark con EPUB reales
+  (`neoreader-engine bench`).
+- [ ] Endurecimiento con corpus más amplio de EPUB reales.
+
+## Lector avanzado (completado)
+
+- [x] Carrusel de portadas en Home, 3 libros por página con flechas y apertura
+  directa.
+- [x] Marcadores propios por página con lista, salto, eliminación y
+  persistencia en `bookmarks.tsv`.
+- [x] Subrayados de párrafo con modo táctil y persistencia en `highlights.tsv`.
+- [x] Barra de progreso visual con porcentaje y salto por tramos.
+- [x] Búsqueda con salto exacto y resaltado de coincidencias en la página.
+- [x] Motor con `PlacedGlyph.source_index`, `HighlightRange` y
+  `render_page_marked`; 35 tests en el workspace.
+- [x] Release **0.3.0** con versión única de workspace, tags `vX.Y.Z`,
+  `CHANGELOG.md` fechado y ADR 0004 de versionado y release.
 
 Ver `docs/engine.md`, `docs/app.md`,
 `docs/decisions/0002-motor-rust-desde-cero.md` y

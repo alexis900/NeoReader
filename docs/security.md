@@ -33,7 +33,7 @@ auditoría y el despliegue de la demo, pero es una configuración de desarrollo:
 
 No se ha incluido ninguna contraseña, clave o token en el repositorio.
 
-## 3. Cambios realizados para la demo v0.2.0
+## 3. Cambios realizados para la release 0.3.0
 
 Con autorización explícita del usuario para crear y mostrar una primera versión:
 
@@ -54,8 +54,17 @@ volver al estado anterior basta restaurar
 
 - Sin secretos en el repositorio (claves, certificados, `.env`, tokens).
 - Sin red, backend, NeoServer ni sincronización en esta fase.
-- Sin privilegios adicionales ni cambios en el framework del Kindle.
-- Sin nuevos servicios expuestos por NeoReader.
+- Sin privilegios adicionales ni cambios en el framework del Kindle. La
+  integración Kindle se limita a interfaces soportadas: `/mnt/us/emergency.sh`
+  para autoarranque (solo si es propiedad de NeoReader), `com.lab126.powerd`
+  para luz frontal, `com.lab126.wifid` para Wi-Fi y `lab126_gui` para volver a
+  la interfaz nativa. El reposo es una pantalla propia dentro de la app (sin
+  escribir en `/sys/power`). No se modifica rootfs ni `/etc/upstart`.
+- Sin nuevos servicios expuestos por NeoReader en la app. La excepción
+  controlada es el ajuste de desarrollo **Servidor SSH** (activo por defecto),
+  que permite a la app levantar o detener un Dropbear sin autenticación
+  mientras NeoReader está abierto; es solo para el Kindle de pruebas en red
+  local y no se distribuye como función de producción.
 - Cualquier integración de red futura se diseña y audita aparte.
 - Los logs no deben incluir rutas sensibles, tokens ni datos personales
   innecesarios.

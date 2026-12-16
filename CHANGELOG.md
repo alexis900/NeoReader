@@ -6,6 +6,117 @@ Todas las versiones notables se documentan aquí. El formato sigue
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-16
+
+### Added
+
+- **E-Ink y rendimiento**:
+  - **Refresco parcial configurable** en Ajustes → Lectura → **Pantalla E-Ink**
+    (`refresh_mode` en `settings.tsv`): **Automático** (parcial al pasar
+    página, completo al cambiar de pantalla/reposo y GC16 de limpieza cada 8
+    páginas), **Completo** (siempre GC16) y **Parcial** (modo rápido siempre,
+    con completo al entrar/salir de reposo y en el primer fotograma). El bucle
+    de la app pasa `App::last_refresh_full()` a `Framebuffer::present`.
+  - **Caché de páginas** en memoria (8 páginas, LRU) por libro/documento con
+    contadores `hits`/`misses`; el render de marcas de búsqueda y subrayados es
+    incremental sobre la página cacheada mediante
+    `Engine::apply_page_marks`, sin volver a rasterizar glifos.
+  - **Optimización con EPUB reales**: `read_book_metadata` lee solo
+    `container.xml` + OPF para la Biblioteca (sin descomprimir el spine),
+    `scan_library` usa esa sonda rápida y `search_book` calcula offsets de
+    carácter de forma incremental. Nueva CLI `neoreader-engine bench`.
+- **Carrusel de libros en la pantalla principal**: 3 portadas generadas por
+  página (lomo, icono, título envuelto y formato), título/autor/progreso bajo
+  cada portada, flechas anterior/siguiente, indicador `página / total`,
+  adaptación a bibliotecas con 1–2 libros (fila centrada) y apertura directa
+  del libro al tocar su portada. Estado `home_carousel_page` en la app.
+- **Lector avanzado**:
+  - **Marcadores propios** por página y por libro en `bookmarks.tsv`, con botón
+    Marcar/Marcado en la barra superior, lista de marcadores con extracto,
+    salto a su página, eliminación y paginación.
+  - **Subrayados propios** de párrafo en `highlights.tsv`: modo Subrayar que
+    permite tocar un párrafo para subrayarlo o quitar el subrayado, dibujado
+    con línea propia bajo cada línea del bloque.
+  - **Barra de progreso visual** en el lector con porcentaje, página actual y
+    salto directo tocando cualquiera de sus 20 tramos de porcentaje.
+  - **Resaltado de coincidencias de búsqueda** en la página del libro:
+    `SearchSubmit` y los resultados salen al bloque y rango exactos y muestran
+    la coincidencia con fondo gris.
+  - Motor: `PlacedGlyph.source_index`, `HighlightRange`,
+    `PagedBook::first_position_on_page` / `page_for_position` y
+    `Engine::render_page_marked` para fondo de búsqueda y subrayados.
+
+- **Miniaturas/portadas generadas en la Biblioteca**: cada libro muestra una
+  portada visual (lomo, icono, título envuelto y formato), título/autor reales
+  desde los metadatos del libro y progreso; filas más grandes con 5 libros por
+  página.
+
+- **Índice/TOC en el lector**: botón Índice en la barra superior, lista de
+  capítulos con página destino, salto directo al capítulo y paginación de TOC.
+  El motor añade `Line.block_index` y `PagedBook::first_block_on_page` /
+  `page_for_block`.
+- **Ajustes de texto** en Ajustes → Lectura → Texto: tamaño de letra (24–64 pt),
+  márgenes (24–180 px) e interlineado (1.0–2.4); se aplican al instante,
+  repaginan el libro abierto conservando el bloque y se guardan en
+  `settings.tsv`.
+- **Búsqueda de texto en el lector** con pantalla propia y teclado virtual
+  estilo móvil: teclas grandes (104 px), **Mayús**, capa **?123/ABC** con
+  números/símbolos/acentos, distribuciones **ES** y **EN** seleccionables y
+  persistidas en `settings.tsv`, teclas de coma, espacio, punto, **Borrar**,
+  **Buscar/Enter** y **Limpiar** dentro del campo, búsqueda en vivo sobre
+  `Book::search`, resultados con extracto y página destino, y salto directo a
+  la página del resultado.
+
+- Indicador de **batería siempre visible** (icono IconMCP según nivel/carga y
+  porcentaje) en Home, Biblioteca, Lector, Ajustes y pantalla de reposo, con
+  refresco al despertar y después de cada toque (`battLevel`/`isCharging`).
+
+- Integración Kindle:
+  - **Autoarranque real** mediante hook gestionado `/mnt/us/emergency.sh`
+    (KMC `framework_ready`) y marcador `autostart.enabled`; verificado con
+    reinicio real del Kindle que relanzó app + SSH.
+  - **Luz frontal** en Ajustes → Lectura, leyendo `flIntensity`/`flMaxIntensity`
+    de `com.lab126.powerd` y aplicando `lipc-set-prop` (24/24 verificado en PW5).
+  - Botón **Salir al sistema Kindle** que devuelve el control a `lab126_gui`.
+  - **Reposo automático** configurable (0/1/5/15/30 min) y **Suspender ahora**:
+    pantalla de reposo propia, luz frontal apagada durante el reposo y despertar
+    con un toque; timeout de entrada con `poll()`.
+  - **Zonas táctiles** Estándar/Invertidas persistidas en `settings.tsv` para el
+    lector.
+- **Ajustes ampliado y con letra/controles más grandes**: navegación vertical
+  2×2 (General, Lectura, Red, Sistema) con cajas delineadas clásicas y
+  subapartados anidados **Biblioteca** (en General) e **Información** (en
+  Sistema), además de diagnóstico en vivo (batería, uptime, memoria) y
+  acciones de biblioteca (abrir/reescanear).
+- **i18n ES/EN completo** con catálogos JSON `app/locale/es.json` y
+  `app/locale/en.json`, cargador propio en `app/src/i18n.rs` (sin dependencias
+  nuevas) y selector **Idioma** en Sistema persistido en `settings.tsv`.
+
+- Pantalla **Ajustes** propia en la app Rust con Dispositivo, Pantalla, Motor,
+  Tema, Autoarranque NeoReader, Modo noche y Volver; estado en
+  `settings.tsv`, modo noche invertido en toda la UI/lector y renderizador de
+  iconos monocromo compatible con IconMCP (`app/src/icons.rs`, licencia MIT en
+  `app/assets/ICONMCP_LICENSE.txt`). La pantalla se divide en pestañas
+  **General**, **Lectura** y **Red**; Red contiene los subapartados **Wi-Fi**
+  (estado, SSID/IP, activar/desactivar y actualizar) y **SSH**. Acceso desde
+  Home y pruebas de host/Kindle.
+
+- Scriptlet de Kindle (`app/kindle/NeoReader.sh`) para lanzar la app Rust desde
+  la biblioteca/KPM, parar `lab126_gui` durante la lectura y rearrancarlo al
+  salir.
+- Servidor SSH de desarrollo propio ligado al ciclo de vida de NeoReader:
+  Dropbear en `/mnt/us/neoreader/bin/dropbear`, puerto 2222, host key propia en
+  `/mnt/us/neoreader/settings/SSH/` y limpieza de firewall/proceso al salir.
+  La app lo arranca, lo detiene y lo controla desde el interruptor
+  **Servidor SSH** de Ajustes (`ssh_server` en `settings.tsv`).
+
+### Changed
+
+- **Versionado de workspace:** versión única en `[workspace.package]`
+  (`0.3.0`) heredada por `neoreader-engine` y `neoreader-app`, dependencia
+  interna por workspace y política de SemVer/tags/CHANGELOG en
+  `docs/decisions/0004-versionado-y-release.md`.
+
 ## [0.2.0] - 2026-12-16
 
 ### Added

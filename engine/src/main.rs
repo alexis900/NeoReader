@@ -1,7 +1,11 @@
 use std::env;
 use std::process;
+use std::time::Instant;
 
-use neoreader_engine::{open_book, BlockKind, Engine, EngineError, LayoutConfig, ENGINE_VERSION};
+use neoreader_engine::{
+    open_book, read_book_metadata, BlockKind, Engine, EngineError, HighlightRange, LayoutConfig,
+    ENGINE_VERSION,
+};
 
 fn usage() -> String {
     format!(
@@ -14,6 +18,7 @@ USAGE:
     neoreader-engine toc <book>
     neoreader-engine search <book> <query>
     neoreader-engine text <book>
+    neoreader-engine bench <book> [book...]
 
 SUPPORTED FORMATS:
     .txt, .epub, .html, .xhtml
@@ -204,6 +209,72 @@ fn command_render(book_path: &str, options: &[String]) -> Result<(), EngineError
     Ok(())
 }
 
+fn command_bench(paths: &[String]) -> Result<(), EngineError> {
+    let engine = Engine::new()?;
+    let config = LayoutConfig::default();
+    let mut total_meta = 0u128;
+    let mut total_open = 0u128;
+    let mut total_paginate = 0u128;
+    let mut total_render = 0u128;
+    let mut total_marks = 0u128;
+    let mut total_pages = 0usize;
+    let mut total_blocks = 0usize;
+    for path in paths {
+        let started = Instant::now();
+        let metadata = read_book_metadata(path)?;
+        let meta_us = started.elapsed().as_micros();
+        let started = Instant::now();
+        let book = open_book(path)?;
+        let open_us = started.elapsed().as_micros();
+        let started = Instant::now();
+        let document = engine.paginate(&book, &config)?;
+        let paginate_us = started.elapsed().as_micros();
+        let started = Instant::now();
+        let base = engine.render_page(&document, 1)?;
+        let render_us = started.elapsed().as_micros();
+        let started = Instant::now();
+        let mut marked = base.clone();
+        let search = HighlightRange {
+            block_index: 0,
+            char_start: 0,
+            char_end: 5,
+        };
+        engine.apply_page_marks(&mut marked, &document, 1, Some(&search), &[])?;
+        let marks_us = started.elapsed().as_micros();
+        println!(
+            "{} | {:.1} KB | {} blocks | {} pages | meta {} us | open {} us | paginate {} us | render {} us | marks {} us",
+            metadata.title,
+            std::fs::metadata(path).map(|m| m.len()).unwrap_or(0) as f64 / 1024.0,
+            book.blocks.len(),
+            document.page_count(),
+            meta_us,
+            open_us,
+            paginate_us,
+            render_us,
+            marks_us
+        );
+        total_meta += meta_us;
+        total_open += open_us;
+        total_paginate += paginate_us;
+        total_render += render_us;
+        total_marks += marks_us;
+        total_pages += document.page_count();
+        total_blocks += book.blocks.len();
+    }
+    println!(
+        "TOTAL {} books | {} blocks | {} pages | meta {} us | open {} us | paginate {} us | render {} us | marks {} us",
+        paths.len(),
+        total_blocks,
+        total_pages,
+        total_meta,
+        total_open,
+        total_paginate,
+        total_render,
+        total_marks
+    );
+    Ok(())
+}
+
 fn run() -> Result<(), EngineError> {
     let args: Vec<String> = env::args().skip(1).collect();
     if args.is_empty() || args[0] == "--help" || args[0] == "-h" {
@@ -221,6 +292,7 @@ fn run() -> Result<(), EngineError> {
         "search" if args.len() == 3 => command_search(&args[1], &args[2]),
         "text" if args.len() == 2 => command_text(&args[1]),
         "render" if args.len() >= 2 => command_render(&args[1], &args[2..]),
+        "bench" if args.len() >= 2 => command_bench(&args[1..]),
         other => Err(EngineError::InvalidConfig(format!(
             "unknown command or bad arguments: {other}\n\n{}",
             usage()
