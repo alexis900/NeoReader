@@ -141,10 +141,32 @@ impl EvdevInput {
 
     /// Wait for one touch release and return screen coordinates.
     pub fn wait_tap(&self) -> Result<(i32, i32), String> {
+        self.wait_tap_timeout(-1)?
+            .ok_or_else(|| "input timeout".to_string())
+    }
+
+    /// Wait up to `timeout_ms` milliseconds for a touch release. `-1` blocks.
+    pub fn wait_tap_timeout(&self, timeout_ms: i32) -> Result<Option<(i32, i32)>, String> {
         let mut x = 0i32;
         let mut y = 0i32;
         let mut down = false;
         loop {
+            let mut poll_fd = libc::pollfd {
+                fd: self.fd,
+                events: libc::POLLIN,
+                revents: 0,
+            };
+            let rc = unsafe { libc::poll(&mut poll_fd, 1, timeout_ms) };
+            if rc < 0 {
+                let err = std::io::Error::last_os_error();
+                if err.kind() == std::io::ErrorKind::Interrupted {
+                    continue;
+                }
+                return Err(format!("poll input: {err}"));
+            }
+            if rc == 0 {
+                return Ok(None);
+            }
             let event = self.read_event()?;
             match (event.type_, event.code) {
                 (EV_ABS, ABS_X) | (EV_ABS, ABS_MT_POSITION_X) => x = event.value,
@@ -153,20 +175,20 @@ impl EvdevInput {
                     if event.value >= 0 {
                         down = true;
                     } else if down {
-                        return Ok((
+                        return Ok(Some((
                             map_axis(x, self.x_range, self.screen_width),
                             map_axis(y, self.y_range, self.screen_height),
-                        ));
+                        )));
                     }
                 }
                 (EV_KEY, BTN_TOUCH) => {
                     if event.value == 1 {
                         down = true;
                     } else if event.value == 0 && down {
-                        return Ok((
+                        return Ok(Some((
                             map_axis(x, self.x_range, self.screen_width),
                             map_axis(y, self.y_range, self.screen_height),
-                        ));
+                        )));
                     }
                 }
                 (EV_SYN, _) => {}

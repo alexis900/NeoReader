@@ -1,8 +1,13 @@
 use std::path::PathBuf;
 use std::process;
+use std::time::{Duration, Instant};
 
+use neoreader_app::platform::autostart;
 use neoreader_app::platform::framebuffer::Framebuffer;
 use neoreader_app::platform::input::EvdevInput;
+use neoreader_app::platform::light;
+use neoreader_app::platform::ssh;
+use neoreader_app::platform::wifi;
 use neoreader_app::{scan_library, App, AppConfig, APP_VERSION};
 
 struct Options {
@@ -213,14 +218,94 @@ fn run() -> Result<(), String> {
         "NeoReader {APP_VERSION} standalone: framebuffer {width}x{height}, library {}",
         app.config().library_dir.display()
     );
+    if !options.once {
+        if let Err(err) = autostart::apply(app.settings().autostart) {
+            eprintln!("warning: autostart: {err}");
+        }
+        if let Err(err) = ssh::apply(app.settings().ssh_server) {
+            eprintln!("warning: SSH server: {err}");
+        }
+    }
+    let mut last_activity = Instant::now();
+    let mut sleep_light_off = false;
     loop {
+        if app.is_sleeping() {
+            let bitmap = app.render();
+            framebuffer.present(&bitmap, app.last_refresh_full())?;
+            if !sleep_light_off {
+                if let Err(err) = light::set_level(0) {
+                    eprintln!("warning: frontlight sleep: {err}");
+                }
+                sleep_light_off = true;
+            }
+            if options.once {
+                return Ok(());
+            }
+            let _ = input.wait_tap()?;
+            app.wake();
+            app.refresh_diag();
+            if sleep_light_off {
+                let level = app.light_status().level;
+                if let Err(err) = light::set_level(level) {
+                    eprintln!("warning: frontlight wake: {err}");
+                }
+                sleep_light_off = false;
+            }
+            last_activity = Instant::now();
+            continue;
+        }
         let bitmap = app.render();
-        framebuffer.present(&bitmap, true)?;
+        framebuffer.present(&bitmap, app.last_refresh_full())?;
         if options.once {
             return Ok(());
         }
-        let (x, y) = input.wait_tap()?;
+        let timeout_minutes = app.settings().sleep_timeout_minutes;
+        let tap = if timeout_minutes == 0 {
+            Some(input.wait_tap()?)
+        } else {
+            let total = Duration::from_secs(timeout_minutes as u64 * 60);
+            let remaining = total.saturating_sub(last_activity.elapsed());
+            let ms = remaining.as_millis().min(i32::MAX as u128) as i32;
+            if ms == 0 {
+                None
+            } else {
+                input.wait_tap_timeout(ms.max(1))?
+            }
+        };
+        let Some((x, y)) = tap else {
+            app.enter_sleep();
+            continue;
+        };
+        last_activity = Instant::now();
+        let ssh_before = app.settings().ssh_server;
+        let autostart_before = app.settings().autostart;
         app.tap(x, y);
+        app.refresh_diag();
+        if app.settings().autostart != autostart_before {
+            if let Err(err) = autostart::apply(app.settings().autostart) {
+                eprintln!("warning: autostart: {err}");
+            }
+        }
+        if app.settings().ssh_server != ssh_before {
+            if let Err(err) = ssh::apply(app.settings().ssh_server) {
+                eprintln!("warning: SSH server: {err}");
+            }
+        }
+        if let Some(level) = app.take_light_change() {
+            if let Err(err) = light::set_level(level) {
+                eprintln!("warning: frontlight: {err}");
+            }
+            app.refresh_light();
+        }
+        if let Some(enabled) = app.take_wifi_change() {
+            if let Err(err) = wifi::set_enabled(enabled) {
+                eprintln!("warning: Wi-Fi: {err}");
+            }
+            app.refresh_wifi();
+        }
+        if app.take_exit_request() {
+            return Ok(());
+        }
     }
 }
 
