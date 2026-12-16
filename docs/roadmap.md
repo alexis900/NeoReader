@@ -17,11 +17,14 @@
   `screens/`, `theme/` y `services/`.
 - [x] Home Neo minimalista en blanco y negro con datos reales de KOReader:
   historial, última lectura, progreso y número de colecciones.
-- [x] Pantalla de ajustes/acerca de solo lectura.
+- [x] Pantalla de ajustes con información del dispositivo/motor y toggle
+  funcional de autoarranque, más botón “Volver”.
 - [x] Autoarranque de la Home desde `FileManager` y acción de menú
   “Abrir NeoReader”.
 - [x] Integración de apertura de libro mediante `ReaderUI:showReader`.
 - [x] Despliegue en Kindle por SSH y captura de pantalla de verificación.
+- [x] Navegación Home → Ajustes → Home y toggle de autoarranque verificados con
+  tap sintético (mismo flujo de eventos que el toque real).
 - [x] `simpleui` desactivado temporalmente y `start_with = "filemanager"` para
   evitar conflicto de arranque durante la demo.
 

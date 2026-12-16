@@ -17,6 +17,11 @@ La Home se renderiza en el Kindle PaperWhite 5 (1236 × 1648, 300 dpi) con
 datos reales de KOReader: última lectura y progreso (`ReadHistory` +
 `DocSettings`), contadores de historial y colecciones (`ReadCollection`).
 
+La pantalla de Ajustes permite consultar dispositivo, pantalla, versión del
+motor y tema, además de activar/desactivar el autoarranque de NeoReader:
+
+![Ajustes de NeoReader v0.1.0](docs/assets/neoreader-settings.png)
+
 ## Hallazgos que condicionan el diseño
 
 - La build instalada es **`v2026.07.1`** (`/mnt/us/koreader/version.log`,

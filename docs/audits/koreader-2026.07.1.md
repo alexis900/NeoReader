@@ -185,6 +185,9 @@ Evidencia del dispositivo:
 12/16/26-14:29:36 INFO  NeoReader: plugin initialized
 12/16/26-14:29:39 INFO  NeoReader: home shown
 12/16/26-14:29:42 INFO  NeoReader: screenshot /mnt/us/koreader/screenshots/neoreader-home.png ok
+12/16/26-14:41:20 INFO  NeoReader: open settings
+12/16/26-14:41:21 INFO  NeoReader: autostart toggled off
+12/16/26-14:41:22 INFO  NeoReader: close settings
 ```
 
 La captura muestra la Home NeoRenderer en 1236 × 1648 con:
@@ -196,5 +199,8 @@ La captura muestra la Home NeoRenderer en 1236 × 1648 con:
 - contadores reales de historial y colecciones;
 - pie con versión y resolución.
 
-La pantalla de Ajustes está implementada en `screens/settings.lua` como
-overlay de solo lectura sobre la Home.
+La pantalla de Ajustes (`docs/assets/neoreader-settings.png`) muestra
+dispositivo, pantalla, versión del motor, tema y un control funcional de
+autoarranque, además del botón “Volver”. El flujo Home → Ajustes → toggle →
+Home se verificó con un tap sintético enviado con `UIManager:sendEvent`, que
+atraviesa el mismo `Button`/`InputContainer` que un toque real.

@@ -39,8 +39,10 @@ Todas las versiones notables se documentan aquí. El formato sigue
   KOReader.
 - Autoarranque de la Home desde `FileManager::onShow` y acción de menú
   “Abrir NeoReader”.
-- Pantalla de Ajustes/Acerca de solo lectura con dispositivo, resolución,
-  versión de KOReader y estado de autoarranque.
-- Captura de pantalla de verificación en `docs/assets/neoreader-home.png`.
+- Pantalla de Ajustes/Acerca de con dispositivo, resolución, versión de
+  KOReader, tema y botón funcional para activar/desactivar el autoarranque.
+- Botón “Volver” y navegación Home → Ajustes → Home verificada con tap
+  sintético mediante `UIManager:sendEvent`.
+- Capturas de pantalla de Home y Ajustes en `docs/assets/`.
 - Despliegue y prueba en Kindle PaperWhite 5 por SSH; log de verificación en
   `docs/audits/koreader-2026.07.1.md`.

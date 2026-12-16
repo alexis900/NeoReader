@@ -38,6 +38,7 @@ local function neo_button(o)
         text = o.text,
         width = o.width,
         callback = o.callback,
+        show_parent = o.show_parent,
         bordersize = Tokens.border_thick,
         padding = Tokens.button_padding,
         text_font_face = "cfont",
@@ -98,6 +99,7 @@ function Home:buildLayout()
         table.insert(card_group, neo_button{
             text = "Abrir libro",
             width = inner_w,
+            show_parent = self,
             callback = function()
                 if self.on_open_book then
                     self.on_open_book(last.file)
@@ -128,6 +130,7 @@ function Home:buildLayout()
     table.insert(group, neo_button{
         text = "Biblioteca",
         width = content_w,
+        show_parent = self,
         callback = function()
             if self.on_open_library then
                 self.on_open_library()
@@ -138,6 +141,7 @@ function Home:buildLayout()
     table.insert(group, neo_button{
         text = "Ajustes",
         width = content_w,
+        show_parent = self,
         callback = function()
             if self.on_open_settings then
                 self.on_open_settings()

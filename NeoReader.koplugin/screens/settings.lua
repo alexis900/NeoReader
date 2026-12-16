@@ -1,4 +1,5 @@
--- NeoReader Settings / About screen (read-only in v0.1.0).
+-- NeoReader Settings screen.
+-- v0.1.0: read-only environment info plus a working auto-start toggle.
 
 local Button = require("ui/widget/button")
 local Device = require("device")
@@ -8,8 +9,10 @@ local Geom = require("ui/geometry")
 local InputContainer = require("ui/widget/container/inputcontainer")
 local LineWidget = require("ui/widget/linewidget")
 local TextWidget = require("ui/widget/textwidget")
+local UIManager = require("ui/uimanager")
 local VerticalGroup = require("ui/widget/verticalgroup")
 local VerticalSpan = require("ui/widget/verticalspan")
+local logger = require("logger")
 
 local Tokens = require("theme/tokens")
 
@@ -38,6 +41,21 @@ local function row(label, value, width)
     return g
 end
 
+local function neo_button(label, width, callback, show_parent)
+    return Button:new{
+        text = label,
+        width = width,
+        callback = callback,
+        show_parent = show_parent,
+        bordersize = Tokens.border_thick,
+        padding = Tokens.button_padding,
+        text_font_face = "cfont",
+        text_font_size = Tokens.button_font_size,
+        text_font_bold = true,
+        align = "center",
+    }
+end
+
 function Settings:init()
     self.dimen = Screen:getSize()
     self.show_parent = self
@@ -53,9 +71,9 @@ function Settings:init()
         if ok_r and rev then version = rev end
     end
 
-    local autostart = "activado"
-    if not G_reader_settings:nilOrTrue("neoreader_autostart") then
-        autostart = "desactivado"
+    local function autostart_label()
+        local on = G_reader_settings:nilOrTrue("neoreader_autostart")
+        return "Autoarranque NeoReader: " .. (on and "activado" or "desactivado")
     end
 
     local group = VerticalGroup:new{ align = "left" }
@@ -78,8 +96,6 @@ function Settings:init()
     table.insert(card_group, VerticalSpan:new{ width = Tokens.space_md })
     table.insert(card_group, row("Motor", "KOReader " .. tostring(version), inner_w))
     table.insert(card_group, VerticalSpan:new{ width = Tokens.space_md })
-    table.insert(card_group, row("Autoarranque", autostart, inner_w))
-    table.insert(card_group, VerticalSpan:new{ width = Tokens.space_md })
     table.insert(card_group, row("Tema", "Neo B/N", inner_w))
 
     table.insert(group, FrameContainer:new{
@@ -93,18 +109,29 @@ function Settings:init()
     })
 
     table.insert(group, VerticalSpan:new{ width = Tokens.space_lg })
-    table.insert(group, Button:new{
-        text = "Volver",
-        width = content_w,
-        bordersize = Tokens.border_thick,
-        padding = Tokens.button_padding,
-        text_font_face = "cfont",
-        text_font_size = Tokens.button_font_size,
-        text_font_bold = true,
-        callback = function()
-            if self.on_back then self.on_back() end
-        end,
-    })
+    table.insert(group, text_widget("CONTROL", Tokens.font_section, true, content_w))
+    table.insert(group, VerticalSpan:new{ width = Tokens.space_sm })
+
+    local autostart_btn
+    autostart_btn = neo_button(autostart_label(), content_w, function()
+        local new_value = not G_reader_settings:nilOrTrue("neoreader_autostart")
+        G_reader_settings:saveSetting("neoreader_autostart", new_value)
+        pcall(function() G_reader_settings:flush() end)
+        local label = autostart_label()
+        logger.info("NeoReader: autostart toggled", new_value and "on" or "off")
+        autostart_btn:setText(label, content_w)
+        UIManager:setDirty(self, "ui")
+    end, self)
+    table.insert(group, autostart_btn)
+
+    table.insert(group, VerticalSpan:new{ width = Tokens.space_lg })
+    table.insert(group, neo_button("Volver", content_w, function()
+        if self.on_close then
+            self.on_close()
+        else
+            UIManager:close(self)
+        end
+    end, self))
 
     self[1] = FrameContainer:new{
         width = screen_w,

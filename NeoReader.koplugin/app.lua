@@ -47,6 +47,7 @@ function App.showHome(plugin)
 end
 
 function App.openLibrary(plugin)
+    logger.info("NeoReader: open library")
     if plugin.home then
         UIManager:close(plugin.home)
         plugin.home = nil
@@ -54,6 +55,7 @@ function App.openLibrary(plugin)
 end
 
 function App.openBook(plugin, file)
+    logger.info("NeoReader: open book", tostring(file))
     if plugin.home then
         UIManager:close(plugin.home)
         plugin.home = nil
@@ -65,13 +67,15 @@ function App.openBook(plugin, file)
 end
 
 function App.openSettings(plugin)
+    logger.info("NeoReader: open settings")
     local Settings = require("screens/settings")
     if plugin.settings and UIManager:isWidgetShown(plugin.settings) then
         UIManager:setDirty(plugin.settings, "ui")
         return
     end
     plugin.settings = Settings:new{
-        on_back = function()
+        on_close = function()
+            logger.info("NeoReader: close settings")
             if plugin.settings then
                 UIManager:close(plugin.settings)
                 plugin.settings = nil
