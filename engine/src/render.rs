@@ -5,10 +5,14 @@ use fontdue::{Font, FontSettings};
 
 use crate::book::Book;
 use crate::error::{EngineError, Result};
-use crate::layout::{paginate, HighlightRange, LayoutConfig, Line, PagedBook};
+use crate::layout::{paginate, FontFamily, HighlightRange, LayoutConfig, Line, PagedBook};
 
-const REGULAR_FONT: &[u8] = include_bytes!("../assets/DroidSans.ttf");
-const BOLD_FONT: &[u8] = include_bytes!("../assets/DroidSans-Bold.ttf");
+const SANS_REGULAR: &[u8] = include_bytes!("../assets/DroidSans.ttf");
+const SANS_BOLD: &[u8] = include_bytes!("../assets/DroidSans-Bold.ttf");
+const SERIF_REGULAR: &[u8] = include_bytes!("../assets/LiberationSerif-Regular.ttf");
+const SERIF_BOLD: &[u8] = include_bytes!("../assets/LiberationSerif-Bold.ttf");
+const MONO_REGULAR: &[u8] = include_bytes!("../assets/LiberationMono-Regular.ttf");
+const MONO_BOLD: &[u8] = include_bytes!("../assets/LiberationMono-Bold.ttf");
 
 /// 8-bit grayscale page bitmap. 0 = black, 255 = white.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -65,12 +69,29 @@ impl Bitmap {
     }
 }
 
-/// The reading engine: owns embedded fonts and performs layout, rendering and
-/// reusable UI text drawing.
 #[derive(Clone)]
-pub struct Engine {
+struct FontSet {
     regular: Font,
     bold: Font,
+}
+
+impl FontSet {
+    fn load(regular: &[u8], bold: &[u8]) -> Result<Self> {
+        let regular = Font::from_bytes(regular, FontSettings::default())
+            .map_err(|err| EngineError::InvalidFont(err.to_string()))?;
+        let bold = Font::from_bytes(bold, FontSettings::default())
+            .map_err(|err| EngineError::InvalidFont(err.to_string()))?;
+        Ok(Self { regular, bold })
+    }
+}
+
+/// The reading engine: owns embedded font families and performs layout,
+/// rendering and reusable UI text drawing.
+#[derive(Clone)]
+pub struct Engine {
+    sans: FontSet,
+    serif: FontSet,
+    mono: FontSet,
 }
 
 fn font_metrics_width(font: &Font, text: &str, size: f32) -> f32 {
@@ -88,6 +109,7 @@ fn font_metrics_width(font: &Font, text: &str, size: f32) -> f32 {
     width
 }
 
+#[allow(clippy::too_many_arguments)]
 fn blend_glyph(
     bitmap: &mut Bitmap,
     font: &Font,
@@ -96,6 +118,7 @@ fn blend_glyph(
     x: f32,
     baseline: f32,
     foreground: u8,
+    italic: bool,
 ) {
     let (metrics, coverage) = font.rasterize(ch, size);
     if metrics.width == 0 || metrics.height == 0 {
@@ -110,8 +133,13 @@ fn blend_glyph(
         if py < 0 || py >= h {
             continue;
         }
+        let slant = if italic {
+            (0.22 * (baseline - py as f32)).round() as i32
+        } else {
+            0
+        };
         for col in 0..metrics.width {
-            let px = gx + col as i32;
+            let px = gx + col as i32 + slant;
             if px < 0 || px >= w {
                 continue;
             }
@@ -127,7 +155,7 @@ fn blend_glyph(
     }
 }
 
-fn glyph_spans<F>(line: &Line, font: &Font, matches: F) -> Vec<(f32, f32)>
+fn glyph_spans<F>(line: &Line, fonts: &FontSet, matches: F) -> Vec<(f32, f32)>
 where
     F: Fn(usize) -> bool,
 {
@@ -135,6 +163,11 @@ where
     let mut current: Option<(f32, f32)> = None;
     for glyph in &line.glyphs {
         if matches(glyph.source_index) {
+            let font = if glyph.bold {
+                &fonts.bold
+            } else {
+                &fonts.regular
+            };
             let left = glyph.x;
             let right = glyph.x + font.metrics(glyph.ch, line.font_size).advance_width;
             match &mut current {
@@ -174,20 +207,33 @@ fn shade_rect(bitmap: &mut Bitmap, x: i32, y: i32, width: u32, height: u32, gray
 
 impl Engine {
     pub fn new() -> Result<Self> {
-        let regular = Font::from_bytes(REGULAR_FONT, FontSettings::default())
-            .map_err(|err| EngineError::InvalidFont(err.to_string()))?;
-        let bold = Font::from_bytes(BOLD_FONT, FontSettings::default())
-            .map_err(|err| EngineError::InvalidFont(err.to_string()))?;
-        Ok(Self { regular, bold })
+        Ok(Self {
+            sans: FontSet::load(SANS_REGULAR, SANS_BOLD)?,
+            serif: FontSet::load(SERIF_REGULAR, SERIF_BOLD)?,
+            mono: FontSet::load(MONO_REGULAR, MONO_BOLD)?,
+        })
+    }
+
+    fn fonts(&self, family: FontFamily) -> &FontSet {
+        match family {
+            FontFamily::Sans => &self.sans,
+            FontFamily::Serif => &self.serif,
+            FontFamily::Mono => &self.mono,
+        }
     }
 
     pub fn paginate(&self, book: &Book, config: &LayoutConfig) -> Result<PagedBook> {
-        paginate(book, config, &self.regular, &self.bold)
+        let fonts = self.fonts(config.font_family);
+        paginate(book, config, &fonts.regular, &fonts.bold)
     }
 
-    /// Width in pixels of a single line of text using the embedded fonts.
+    /// Width in pixels of a single line of text using the embedded UI font.
     pub fn measure_text(&self, text: &str, size: f32, bold: bool) -> f32 {
-        let font = if bold { &self.bold } else { &self.regular };
+        let font = if bold {
+            &self.sans.bold
+        } else {
+            &self.sans.regular
+        };
         font_metrics_width(font, text, size)
     }
 
@@ -205,7 +251,11 @@ impl Engine {
         bold: bool,
         foreground: u8,
     ) -> f32 {
-        let font = if bold { &self.bold } else { &self.regular };
+        let font = if bold {
+            &self.sans.bold
+        } else {
+            &self.sans.regular
+        };
         let mut pen_x = x;
         let mut previous: Option<char> = None;
         for ch in text.chars() {
@@ -214,7 +264,7 @@ impl Engine {
                     pen_x += kern;
                 }
             }
-            blend_glyph(bitmap, font, ch, size, pen_x, baseline, foreground);
+            blend_glyph(bitmap, font, ch, size, pen_x, baseline, foreground, false);
             pen_x += font.metrics(ch, size).advance_width;
             previous = Some(ch);
         }
@@ -232,10 +282,36 @@ impl Engine {
         }
         let page = &document.pages[page_number - 1];
         let config = &document.config;
+        let fonts = self.fonts(config.font_family);
         let mut bitmap = Bitmap::new(config.page_width, config.page_height, 255);
+        for image in &page.images {
+            if image.gray.len() < image.width as usize * image.height as usize {
+                continue;
+            }
+            let base_x = config.margin_left.round() as i32 + image.x.round() as i32;
+            let base_y = config.margin_top.round() as i32 + image.y.round() as i32;
+            for y in 0..image.height {
+                let py = base_y + y as i32;
+                if py < 0 || py >= bitmap.height as i32 {
+                    continue;
+                }
+                for x in 0..image.width {
+                    let px = base_x + x as i32;
+                    if px < 0 || px >= bitmap.width as i32 {
+                        continue;
+                    }
+                    let value = image.gray[y as usize * image.width as usize + x as usize];
+                    bitmap.pixels[py as usize * bitmap.width as usize + px as usize] = value;
+                }
+            }
+        }
         for line in &page.lines {
-            let font = if line.bold { &self.bold } else { &self.regular };
             for placed in &line.glyphs {
+                let font = if placed.bold {
+                    &fonts.bold
+                } else {
+                    &fonts.regular
+                };
                 blend_glyph(
                     &mut bitmap,
                     font,
@@ -244,6 +320,7 @@ impl Engine {
                     config.margin_left + placed.x,
                     config.margin_top + line.baseline,
                     0,
+                    placed.italic,
                 );
             }
         }
@@ -290,11 +367,11 @@ impl Engine {
         }
         let page = &document.pages[page_number - 1];
         let config = &document.config;
+        let fonts = self.fonts(config.font_family);
         for line in &page.lines {
-            let font = if line.bold { &self.bold } else { &self.regular };
             if let Some(search) = search_highlight {
                 if search.block_index == line.block_index {
-                    for (left, right) in glyph_spans(line, font, |index| {
+                    for (left, right) in glyph_spans(line, fonts, |index| {
                         index >= search.char_start && index < search.char_end
                     }) {
                         let rect_left = (config.margin_left + left - 2.0).floor() as i32;
@@ -317,7 +394,7 @@ impl Engine {
                 if highlight.block_index != line.block_index {
                     continue;
                 }
-                for (left, right) in glyph_spans(line, font, |index| {
+                for (left, right) in glyph_spans(line, fonts, |index| {
                     index >= highlight.char_start && index < highlight.char_end
                 }) {
                     let rect_left = (config.margin_left + left - 2.0).floor() as i32;
@@ -412,6 +489,46 @@ mod tests {
             .apply_page_marks(&mut incremental, &doc, 1, Some(&search), &[underline])
             .unwrap();
         assert_eq!(incremental.pixels, underlined.pixels);
+    }
+
+    #[test]
+    fn renders_images_emphasis_and_font_families() {
+        use crate::book::{Block, BlockKind, BlockStyle, ImageData};
+        use crate::layout::FontFamily;
+        let engine = Engine::new().unwrap();
+        let mut book = open_book_bytes("rich.html", b"<p>NeoReader <em>italica</em></p>").unwrap();
+        book.blocks.push(Block {
+            kind: BlockKind::Image,
+            text: String::new(),
+            style: BlockStyle::default(),
+            emphasis: Vec::new(),
+            image: Some(ImageData {
+                width: 4,
+                height: 4,
+                gray: vec![0, 0, 0, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 0, 0, 0],
+            }),
+        });
+        let sans = LayoutConfig::default();
+        let serif = LayoutConfig {
+            font_family: FontFamily::Serif,
+            ..LayoutConfig::default()
+        };
+        let mono = LayoutConfig {
+            font_family: FontFamily::Mono,
+            ..LayoutConfig::default()
+        };
+        let page_sans = engine
+            .render_page(&engine.paginate(&book, &sans).unwrap(), 1)
+            .unwrap();
+        let page_serif = engine
+            .render_page(&engine.paginate(&book, &serif).unwrap(), 1)
+            .unwrap();
+        let page_mono = engine
+            .render_page(&engine.paginate(&book, &mono).unwrap(), 1)
+            .unwrap();
+        assert_ne!(page_sans.pixels, page_serif.pixels);
+        assert_ne!(page_sans.pixels, page_mono.pixels);
+        assert!(page_sans.ink_ratio() > 0.001);
     }
 
     #[test]

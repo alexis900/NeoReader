@@ -122,6 +122,10 @@ fn command_text(book_path: &str) -> Result<(), EngineError> {
                 println!("{} {}", "#".repeat(level as usize), block.text);
             }
             BlockKind::Paragraph => println!("{}", block.text),
+            BlockKind::Image => match &block.image {
+                Some(image) => println!("[imagen {}x{}]", image.width, image.height),
+                None => println!("[imagen]"),
+            },
         }
         println!();
     }

@@ -6,6 +6,33 @@ Todas las versiones notables se documentan aquí. El formato sigue
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-16
+
+### Added
+
+- **EPUB/HTML más rico**:
+  - **Imágenes** PNG/JPEG de EPUB y HTML local: se decodifican a escala de
+    gris, se limitan a 16 MP y lado máximo 1200 px, se escalan conservando
+    proporción dentro del ancho de página y se centran en su propia página o
+    tras el texto. Si falta una imagen se conserva el `alt` como párrafo.
+  - **Estilos básicos**: `em`/`i` (cursiva sintética), `strong`/`b`,
+    encabezados, listas con viñeta, `blockquote` con sangría a ambos lados y
+    alineación `center`/`right` mediante atributo `align` o `style`.
+  - **Familias de fuente embebidas**: Sans (Droid Sans), Serif (Liberation
+    Serif) y Mono (Liberation Mono), con sus licencias Apache-2.0 y SIL OFL
+    1.1 en `engine/assets/`.
+  - **Tipografía configurable** en Ajustes → Lectura → Texto: perfiles
+    **Compacto / Normal / Grande** (o `Custom` al ajustar a mano), familia
+    **Sans / Serif / Mono**, **Justificar texto**, **Sangría** 0/1/2 em y
+    **Espacio entre párrafos** 0.0/0.5/1.0/1.5 em; todo se aplica al momento,
+    repagina y se persiste en `settings.tsv`.
+  - Motor: `LayoutConfig` añade `font_family`, `justify_text`,
+    `paragraph_indent` y `paragraph_gap` (por defecto 0.5); `Block` incorpora
+    `style`, `emphasis` e `image`; nuevo `PlacedImage` y render de imágenes,
+    negrita/cursiva por glifo y alineación/justificación propias.
+- **Dependencia de imágenes:** `image 0.25.10` con solo `png` y `jpeg`
+  (decodificación en Rust, compatible con ARMv7 musl) para EPUB/HTML.
+
 ## [0.3.0] - 2026-12-16
 
 ### Added

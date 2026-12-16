@@ -1,4 +1,4 @@
-//! Standalone NeoReader application UI (v0.3.0).
+//! Standalone NeoReader application UI (v0.4.0).
 //!
 //! Independent from KOReader: own screen state, own library scan, own
 //! persistence, own UI painted with `neoreader-engine` primitives.
@@ -8,8 +8,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use neoreader_engine::{
-    open_book, read_book_metadata, Bitmap, Book, Engine, HighlightRange, LayoutConfig, PagedBook,
-    ENGINE_VERSION,
+    open_book, read_book_metadata, Bitmap, Book, Engine, FontFamily, HighlightRange, LayoutConfig,
+    PagedBook, ENGINE_VERSION,
 };
 
 pub mod i18n;
@@ -124,6 +124,69 @@ impl RefreshMode {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ReadingProfile {
+    Compact,
+    #[default]
+    Normal,
+    Large,
+    Custom,
+}
+
+impl ReadingProfile {
+    fn code(self) -> &'static str {
+        match self {
+            ReadingProfile::Compact => "compact",
+            ReadingProfile::Normal => "normal",
+            ReadingProfile::Large => "large",
+            ReadingProfile::Custom => "custom",
+        }
+    }
+
+    fn from_code(code: &str) -> Self {
+        match code.trim().to_ascii_lowercase().as_str() {
+            "compact" => ReadingProfile::Compact,
+            "large" => ReadingProfile::Large,
+            "custom" => ReadingProfile::Custom,
+            _ => ReadingProfile::Normal,
+        }
+    }
+
+    fn preset(self) -> Option<(f32, f32, f32, f32)> {
+        match self {
+            ReadingProfile::Compact => Some((32.0, 48.0, 1.30, 0.35)),
+            ReadingProfile::Normal => Some((38.0, 72.0, 1.45, 0.50)),
+            ReadingProfile::Large => Some((46.0, 84.0, 1.60, 0.65)),
+            ReadingProfile::Custom => None,
+        }
+    }
+}
+
+fn font_family_code(family: FontFamily) -> &'static str {
+    match family {
+        FontFamily::Sans => "sans",
+        FontFamily::Serif => "serif",
+        FontFamily::Mono => "mono",
+    }
+}
+
+fn font_family_from_code(code: &str) -> FontFamily {
+    match code.trim().to_ascii_lowercase().as_str() {
+        "serif" => FontFamily::Serif,
+        "mono" => FontFamily::Mono,
+        _ => FontFamily::Sans,
+    }
+}
+
+fn font_family_label(lang: Language, family: FontFamily) -> String {
+    let key = match family {
+        FontFamily::Sans => "settings.font_sans",
+        FontFamily::Serif => "settings.font_serif",
+        FontFamily::Mono => "settings.font_mono",
+    };
+    i18n::tr(lang, key).to_string()
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AppSettings {
     pub autostart: bool,
@@ -137,6 +200,11 @@ pub struct AppSettings {
     pub line_height: f32,
     pub keyboard_layout: KeyboardLayout,
     pub refresh_mode: RefreshMode,
+    pub reading_profile: ReadingProfile,
+    pub font_family: FontFamily,
+    pub justify_text: bool,
+    pub paragraph_indent: f32,
+    pub paragraph_gap: f32,
 }
 
 impl Default for AppSettings {
@@ -153,6 +221,11 @@ impl Default for AppSettings {
             line_height: 1.45,
             keyboard_layout: KeyboardLayout::Es,
             refresh_mode: RefreshMode::Auto,
+            reading_profile: ReadingProfile::Normal,
+            font_family: FontFamily::Sans,
+            justify_text: false,
+            paragraph_indent: 0.0,
+            paragraph_gap: 0.5,
         }
     }
 }
@@ -242,6 +315,11 @@ enum Action {
     MarginUp,
     LineHeightDown,
     LineHeightUp,
+    SelectReadingProfile(ReadingProfile),
+    SelectFontFamily(FontFamily),
+    ToggleJustifyText,
+    CycleParagraphIndent,
+    CycleParagraphGap,
     ExitToKindle,
     PrevPage,
     NextPage,
@@ -354,6 +432,18 @@ impl App {
         }
         if (config.layout.line_height - defaults.line_height).abs() < f32::EPSILON {
             config.layout.line_height = settings.line_height;
+        }
+        if (config.layout.paragraph_gap - defaults.paragraph_gap).abs() < f32::EPSILON {
+            config.layout.paragraph_gap = settings.paragraph_gap;
+        }
+        if config.layout.font_family == defaults.font_family {
+            config.layout.font_family = settings.font_family;
+        }
+        if config.layout.justify_text == defaults.justify_text {
+            config.layout.justify_text = settings.justify_text;
+        }
+        if (config.layout.paragraph_indent - defaults.paragraph_indent).abs() < f32::EPSILON {
+            config.layout.paragraph_indent = settings.paragraph_indent;
         }
         config
             .layout
@@ -687,6 +777,10 @@ impl App {
         self.config.layout.margin_left = self.settings.margin;
         self.config.layout.margin_right = self.settings.margin;
         self.config.layout.line_height = self.settings.line_height;
+        self.config.layout.paragraph_gap = self.settings.paragraph_gap;
+        self.config.layout.font_family = self.settings.font_family;
+        self.config.layout.justify_text = self.settings.justify_text;
+        self.config.layout.paragraph_indent = self.settings.paragraph_indent;
         let _ = self.save_settings();
         let Some(mut reader) = self.reader.take() else {
             return;
@@ -815,7 +909,7 @@ impl App {
     fn save_settings(&self) -> std::io::Result<()> {
         fs::create_dir_all(&self.config.data_dir)?;
         let out = format!(
-            "autostart\t{}\nnight_mode\t{}\nssh_server\t{}\nsleep_timeout\t{}\ntouch_zones\t{}\nlanguage\t{}\nfont_size\t{:.1}\nmargin\t{:.1}\nline_height\t{:.2}\nkeyboard_layout\t{}\nrefresh_mode\t{}\n",
+            "autostart\t{}\nnight_mode\t{}\nssh_server\t{}\nsleep_timeout\t{}\ntouch_zones\t{}\nlanguage\t{}\nfont_size\t{:.1}\nmargin\t{:.1}\nline_height\t{:.2}\nkeyboard_layout\t{}\nrefresh_mode\t{}\nreading_profile\t{}\nfont_family\t{}\njustify_text\t{}\nparagraph_indent\t{:.1}\nparagraph_gap\t{:.2}\n",
             bool_flag(self.settings.autostart),
             bool_flag(self.settings.night_mode),
             bool_flag(self.settings.ssh_server),
@@ -830,7 +924,12 @@ impl App {
             self.settings.margin,
             self.settings.line_height,
             self.settings.keyboard_layout.code(),
-            self.settings.refresh_mode.code()
+            self.settings.refresh_mode.code(),
+            self.settings.reading_profile.code(),
+            font_family_code(self.settings.font_family),
+            bool_flag(self.settings.justify_text),
+            self.settings.paragraph_indent,
+            self.settings.paragraph_gap
         );
         fs::write(self.config.data_dir.join("settings.tsv"), out)
     }
@@ -1339,6 +1438,69 @@ impl App {
                 let _ = self.save_settings();
                 true
             }
+            Action::SelectReadingProfile(profile) => {
+                let Some((size, margin, line_height, paragraph_gap)) = profile.preset() else {
+                    return false;
+                };
+                if self.settings.reading_profile == profile
+                    && (self.settings.font_size - size).abs() < f32::EPSILON
+                    && (self.settings.margin - margin).abs() < f32::EPSILON
+                    && (self.settings.line_height - line_height).abs() < f32::EPSILON
+                    && (self.settings.paragraph_gap - paragraph_gap).abs() < f32::EPSILON
+                {
+                    return false;
+                }
+                self.settings.reading_profile = profile;
+                self.settings.font_size = size;
+                self.settings.margin = margin;
+                self.settings.line_height = line_height;
+                self.settings.paragraph_gap = paragraph_gap;
+                self.apply_reading_settings();
+                true
+            }
+            Action::SelectFontFamily(family) => {
+                if self.settings.font_family == family {
+                    return false;
+                }
+                self.settings.font_family = family;
+                self.apply_reading_settings();
+                true
+            }
+            Action::ToggleJustifyText => {
+                self.settings.justify_text = !self.settings.justify_text;
+                self.apply_reading_settings();
+                true
+            }
+            Action::CycleParagraphIndent => {
+                const OPTIONS: [f32; 3] = [0.0, 1.0, 2.0];
+                let index = OPTIONS
+                    .iter()
+                    .position(|value| (value - self.settings.paragraph_indent).abs() < 0.01)
+                    .unwrap_or(0);
+                let next = OPTIONS[(index + 1) % OPTIONS.len()];
+                if (next - self.settings.paragraph_indent).abs() < 0.01 {
+                    return false;
+                }
+                self.settings.paragraph_indent = next;
+                self.settings.reading_profile = ReadingProfile::Custom;
+                self.apply_reading_settings();
+                true
+            }
+            Action::CycleParagraphGap => {
+                const OPTIONS: [f32; 4] = [0.0, 0.5, 1.0, 1.5];
+                let index = OPTIONS
+                    .iter()
+                    .position(|value| (value - self.settings.paragraph_gap).abs() < 0.02)
+                    .unwrap_or(1);
+                let next = OPTIONS[(index + 1) % OPTIONS.len()];
+                if (next - self.settings.paragraph_gap).abs() < 0.02 {
+                    return false;
+                }
+                self.settings.paragraph_gap = next;
+                self.settings.reading_profile = ReadingProfile::Custom;
+                self.apply_reading_settings();
+                true
+            }
             Action::FontDown | Action::FontUp => {
                 let delta = if matches!(target.action, Action::FontDown) {
                     -2.0
@@ -1350,6 +1512,7 @@ impl App {
                     return false;
                 }
                 self.settings.font_size = next;
+                self.settings.reading_profile = ReadingProfile::Custom;
                 self.apply_reading_settings();
                 true
             }
@@ -1364,6 +1527,7 @@ impl App {
                     return false;
                 }
                 self.settings.margin = next;
+                self.settings.reading_profile = ReadingProfile::Custom;
                 self.apply_reading_settings();
                 true
             }
@@ -1379,6 +1543,7 @@ impl App {
                     return false;
                 }
                 self.settings.line_height = next;
+                self.settings.reading_profile = ReadingProfile::Custom;
                 self.apply_reading_settings();
                 true
             }
@@ -4008,35 +4173,92 @@ impl App {
     fn render_text_subpage(&self, bmp: &mut Bitmap, targets: &mut Vec<HitTarget>) {
         let content_w = PAGE_W - 2 * MARGIN;
         self.draw_subpage_back(bmp, targets);
-        self.draw_section_title(bmp, Icon::Sliders, self.t("settings.text_section"), 516);
+        self.draw_section_title(bmp, Icon::Sliders, self.t("settings.text_section"), 486);
+
+        self.draw_text(bmp, self.t("settings.profile"), MARGIN, 516, 20.0, true, 0);
+        let choice_gap = 12;
+        let choice_w = (content_w - 2 * choice_gap) / 3;
+        let profiles = [
+            (
+                ReadingProfile::Compact,
+                "settings.profile_compact",
+                "profile",
+            ),
+            (ReadingProfile::Normal, "settings.profile_normal", "profile"),
+            (ReadingProfile::Large, "settings.profile_large", "profile"),
+        ];
+        for (index, (profile, key, _)) in profiles.iter().enumerate() {
+            let rect = Rect {
+                x: MARGIN + index as i32 * (choice_w + choice_gap),
+                y: 526,
+                w: choice_w,
+                h: 60,
+            };
+            self.draw_choice_button(
+                bmp,
+                rect,
+                self.t(key),
+                self.settings.reading_profile == *profile,
+                Action::SelectReadingProfile(*profile),
+                targets,
+            );
+        }
+        self.draw_text(
+            bmp,
+            self.t("settings.font_family"),
+            MARGIN,
+            616,
+            20.0,
+            true,
+            0,
+        );
+        let families = [FontFamily::Sans, FontFamily::Serif, FontFamily::Mono];
+        for (index, family) in families.iter().enumerate() {
+            let rect = Rect {
+                x: MARGIN + index as i32 * (choice_w + choice_gap),
+                y: 626,
+                w: choice_w,
+                h: 60,
+            };
+            let label = font_family_label(self.settings.language, *family);
+            self.draw_choice_button(
+                bmp,
+                rect,
+                &label,
+                self.settings.font_family == *family,
+                Action::SelectFontFamily(*family),
+                targets,
+            );
+        }
+
         let groups = [
             (
                 self.t("settings.font_size"),
                 format!("{:.0} pt", self.settings.font_size),
                 Action::FontDown,
                 Action::FontUp,
-                612,
+                732,
             ),
             (
                 self.t("settings.margins"),
                 format!("{:.0} px", self.settings.margin),
                 Action::MarginDown,
                 Action::MarginUp,
-                784,
+                852,
             ),
             (
                 self.t("settings.line_height"),
                 format!("{:.2}", self.settings.line_height),
                 Action::LineHeightDown,
                 Action::LineHeightUp,
-                956,
+                972,
             ),
         ];
         for (label, value, down, up, y) in groups {
-            self.draw_text(bmp, label, MARGIN, y - 20, 26.0, true, 0);
-            let side = 160;
-            let gap = 16;
-            let h = 100;
+            self.draw_text(bmp, label, MARGIN, y - 20, 24.0, true, 0);
+            let side = 140;
+            let gap = 14;
+            let h = 72;
             let down_rect = Rect {
                 x: MARGIN,
                 y,
@@ -4051,7 +4273,7 @@ impl App {
                 h,
             };
             self.draw_frame(bmp, value_rect, 2, 0);
-            self.draw_text_centered(bmp, &value, value_rect, 30.0, true, 0);
+            self.draw_text_centered(bmp, &value, value_rect, 28.0, true, 0);
             let up_rect = Rect {
                 x: PAGE_W - MARGIN - side,
                 y,
@@ -4060,12 +4282,72 @@ impl App {
             };
             self.draw_icon_only_button(bmp, up_rect, Icon::Plus, up, targets);
         }
+
+        let half_gap = 16;
+        let half_w = (content_w - half_gap) / 2;
+        let justify_rect = Rect {
+            x: MARGIN,
+            y: 1070,
+            w: half_w,
+            h: 64,
+        };
+        let justify_label = self.tf(
+            "settings.justify",
+            &[enabled_label(
+                self.settings.language,
+                self.settings.justify_text,
+            )],
+        );
+        self.draw_choice_button(
+            bmp,
+            justify_rect,
+            &justify_label,
+            self.settings.justify_text,
+            Action::ToggleJustifyText,
+            targets,
+        );
+        let indent_rect = Rect {
+            x: MARGIN + half_w + half_gap,
+            y: 1070,
+            w: content_w - half_w - half_gap,
+            h: 64,
+        };
+        let indent_value = self.tf(
+            "settings.em_value",
+            &[&format!("{:.0}", self.settings.paragraph_indent)],
+        );
+        let indent_label = self.tf("settings.paragraph_indent", &[&indent_value]);
+        self.draw_button(
+            bmp,
+            indent_rect,
+            &indent_label,
+            Action::CycleParagraphIndent,
+            targets,
+        );
+        let gap_rect = Rect {
+            x: MARGIN,
+            y: 1150,
+            w: content_w,
+            h: 64,
+        };
+        let gap_value = self.tf(
+            "settings.em_value",
+            &[&format!("{:.1}", self.settings.paragraph_gap)],
+        );
+        let gap_label = self.tf("settings.paragraph_gap", &[&gap_value]);
+        self.draw_button(
+            bmp,
+            gap_rect,
+            &gap_label,
+            Action::CycleParagraphGap,
+            targets,
+        );
         self.draw_text(
             bmp,
             self.t("settings.text_help"),
             MARGIN,
-            1136,
-            24.0,
+            1262,
+            22.0,
             false,
             0,
         );
@@ -4308,6 +4590,23 @@ fn load_settings(data_dir: &Path) -> AppSettings {
                 }
                 "refresh_mode" => {
                     settings.refresh_mode = RefreshMode::from_code(value);
+                }
+                "reading_profile" => {
+                    settings.reading_profile = ReadingProfile::from_code(value);
+                }
+                "font_family" => {
+                    settings.font_family = font_family_from_code(value);
+                }
+                "justify_text" => settings.justify_text = value.trim() == "1",
+                "paragraph_indent" => {
+                    if let Ok(indent) = value.trim().parse::<f32>() {
+                        settings.paragraph_indent = indent.clamp(0.0, 4.0);
+                    }
+                }
+                "paragraph_gap" => {
+                    if let Ok(gap) = value.trim().parse::<f32>() {
+                        settings.paragraph_gap = gap.clamp(0.0, 3.0);
+                    }
                 }
                 _ => {}
             }
@@ -4713,7 +5012,7 @@ mod tests {
         assert_eq!(app.settings().language, Language::En);
         let _ = app.render();
 
-        // Lectura: Texto subpage with font, margins and line height.
+        // Lectura: Texto subpage with profiles, font family, sizes and styles.
         assert!(app.tap(894, 214));
         assert_eq!(app.settings_section(), SettingsSection::Reading);
         let reading = app.render();
@@ -4722,11 +5021,43 @@ mod tests {
         assert_eq!(app.subpage(), Some(SettingsSubpage::Text));
         let text_page = app.render();
         assert!(text_page.ink_ratio() > 0.001);
-        assert!(app.tap(1084, 662));
+        assert!(app.tap(250, 556)); // Compact profile
+        assert_eq!(app.settings().reading_profile, ReadingProfile::Compact);
+        assert_eq!(app.settings().font_size, 32.0);
+        assert_eq!(app.settings().margin, 48.0);
+        assert!((app.settings().line_height - 1.30).abs() < 0.001);
+        assert!((app.settings().paragraph_gap - 0.35).abs() < 0.001);
+        let _ = app.render();
+        assert!(app.tap(618, 556)); // Normal profile
+        assert_eq!(app.settings().reading_profile, ReadingProfile::Normal);
+        assert_eq!(app.settings().font_size, 38.0);
+        assert_eq!(app.settings().margin, 72.0);
+        let _ = app.render();
+        assert!(app.tap(618, 656)); // Serif family
+        assert_eq!(app.settings().font_family, FontFamily::Serif);
+        let _ = app.render();
+        assert!(app.tap(341, 1102)); // justify on
+        assert!(app.settings().justify_text);
+        assert!(app.tap(341, 1102)); // justify off
+        assert!(!app.settings().justify_text);
+        let _ = app.render();
+        assert!(app.tap(341, 1102)); // justify on again
+        assert!(app.settings().justify_text);
+        let _ = app.render();
+        assert!(app.tap(895, 1102)); // indent 0 -> 1 em
+        assert!((app.settings().paragraph_indent - 1.0).abs() < 0.001);
+        assert_eq!(app.settings().reading_profile, ReadingProfile::Custom);
+        let _ = app.render();
+        assert!(app.tap(618, 1182)); // paragraph gap 0.5 -> 1.0 em
+        assert!((app.settings().paragraph_gap - 1.0).abs() < 0.001);
+        let _ = app.render();
+        assert!(app.tap(1094, 768)); // font size +2
         assert_eq!(app.settings().font_size, 40.0);
-        assert!(app.tap(152, 834));
+        let _ = app.render();
+        assert!(app.tap(142, 888)); // margin -12
         assert_eq!(app.settings().margin, 60.0);
-        assert!(app.tap(1084, 1006));
+        let _ = app.render();
+        assert!(app.tap(1094, 1008)); // line height +0.1
         assert!((app.settings().line_height - 1.55).abs() < 0.001);
         let _ = app.render();
         assert!(app.tap(212, 416));
@@ -4781,6 +5112,15 @@ mod tests {
         assert!(!app2.settings().autostart);
         assert!(!app2.settings().ssh_server);
         assert_eq!(app2.settings().refresh_mode, RefreshMode::Full);
+        assert_eq!(app2.settings().reading_profile, ReadingProfile::Custom);
+        assert_eq!(app2.settings().font_family, FontFamily::Serif);
+        assert!(app2.settings().justify_text);
+        assert!((app2.settings().paragraph_indent - 1.0).abs() < 0.001);
+        assert!((app2.settings().paragraph_gap - 1.0).abs() < 0.001);
+        assert_eq!(app2.config().layout.font_family, FontFamily::Serif);
+        assert!(app2.config().layout.justify_text);
+        assert!((app2.config().layout.paragraph_indent - 1.0).abs() < 0.001);
+        assert!((app2.config().layout.paragraph_gap - 1.0).abs() < 0.001);
         assert!(data.join("settings.tsv").is_file());
         let saved = fs::read_to_string(data.join("settings.tsv")).unwrap();
         assert!(saved.contains("autostart\t0"));
@@ -4793,6 +5133,11 @@ mod tests {
         assert!(saved.contains("margin\t60.0"));
         assert!(saved.contains("line_height\t1.55"));
         assert!(saved.contains("refresh_mode\tfull"));
+        assert!(saved.contains("reading_profile\tcustom"));
+        assert!(saved.contains("font_family\tserif"));
+        assert!(saved.contains("justify_text\t1"));
+        assert!(saved.contains("paragraph_indent\t1.0"));
+        assert!(saved.contains("paragraph_gap\t1.00"));
 
         // Reopen Settings on General and return Home.
         let _ = app2.render();

@@ -36,13 +36,13 @@
 - [x] CLI de snapshots y pruebas; 2 tests de flujo de la aplicación.
 - [x] Binario estático ARMv7 `neoreader` compilado para Kindle PaperWhite 5.
 
-## Próximos pasos (post-0.3.0)
+## Próximos pasos (post-0.4.0)
 
 - [ ] Verificación en Kindle despierto: ejecutar `neoreader --once` y capturar
   evidencia del framebuffer/evdev reales.
 - [x] TOC y búsqueda de texto con teclado virtual en el lector.
 - [x] Ajustes propios de texto (tamaño, márgenes, interlineado).
-- [ ] Imágenes y estilos básicos en EPUB/HTML.
+- [x] Imágenes PNG/JPEG, estilos básicos y tipografía rica en EPUB/HTML.
 - [x] Arranque automático real vía hook KMC, luz frontal, salida al sistema
   Kindle y gestión de Wi-Fi/SSH desde Ajustes.
 - [x] Pantalla de reposo propia con reposo automático configurable y zonas
@@ -68,6 +68,8 @@
   `render_page_marked`; 35 tests en el workspace.
 - [x] Release **0.3.0** con versión única de workspace, tags `vX.Y.Z`,
   `CHANGELOG.md` fechado y ADR 0004 de versionado y release.
+- [x] Release **0.4.0**: EPUB/HTML rico, imágenes, estilos básicos, familias
+  Sans/Serif/Mono, perfiles de lectura, justificación, sangría y espaciado.
 
 Ver `docs/engine.md`, `docs/app.md`,
 `docs/decisions/0002-motor-rust-desde-cero.md` y
