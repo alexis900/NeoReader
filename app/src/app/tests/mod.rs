@@ -103,7 +103,7 @@ fn home_shows_wifi_and_airplane_status() {
     let airplane = app.render();
     app.wifi_status.enabled = true;
     app.wifi_status.connected = true;
-    app.wifi_status.ssid = Some("AMP_HOME".into());
+    app.wifi_status.ssid = Some("MiRed".into());
     let connected = app.render();
     app.wifi_status.connected = false;
     let offline = app.render();

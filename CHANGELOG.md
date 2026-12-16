@@ -14,6 +14,12 @@ Todas las versiones notables se documentan aquí. El formato sigue
   Wi-Fi y Modo avión) enlazada desde `README.md` y `docs/app.md`; `.gitignore`
   permite el logo versionado y mantiene las capturas locales de verificación.
 
+### Changed
+
+- **Nombres de red anonimizados:** las capturas de ejemplo y la documentación
+  usan nombres genéricos (`MiRed`, `Vecino_2G`, `Invitados`, `Casa`, `Trabajo`)
+  en lugar de SSID reales del Kindle.
+
 ## [0.12.0] - 2026-12-16
 
 ### Added
@@ -29,9 +35,9 @@ Todas las versiones notables se documentan aquí. El formato sigue
 ### Verified
 
 - Kindle real (`10.0.1.36:2222`): `neoreader 0.12.0` desplegado (SHA-256
-  `1388b205…`, app PID `17958`, Dropbear `17982`, `AMP_HOME` conectada).
+  `1388b205…`, app PID `17958`, Dropbear `17982`, `MiRed` conectada).
   Snapshot `verify-0120/networks.pgm` muestra las 3 redes visibles y las 2
-  guardadas fuera de alcance (`AMP_Home`, `VIRGIN-telco_CA45`) con botón
+  guardadas fuera de alcance (`Casa`, `Trabajo`) con botón
   Olvidar; 49 tests OK.
 
 ## [0.11.1] - 2026-12-16
@@ -48,7 +54,7 @@ Todas las versiones notables se documentan aquí. El formato sigue
 ### Verified
 
 - Kindle real (`10.0.1.35:2222`): `neoreader 0.11.1` desplegado (SHA-256
-  `24216479…`, app PID `16037`, Dropbear `16061`, `AMP_HOME` conectada).
+  `24216479…`, app PID `16037`, Dropbear `16061`, `MiRed` conectada).
   Snapshots `verify-0111/` muestran icono de avión en Ajustes y cabecera sin
   texto; 47 tests OK.
 
@@ -69,7 +75,7 @@ Todas las versiones notables se documentan aquí. El formato sigue
 ### Verified
 
 - Kindle real (`10.0.1.32:2222`): `neoreader 0.11.0` desplegado (SHA-256
-  `3882b9ea…`, app PID `13980`, Dropbear `14004`, `AMP_HOME` conectada).
+  `3882b9ea…`, app PID `13980`, Dropbear `14004`, `MiRed` conectada).
   Snapshots `verify-0110/` muestran el indicador en Home, Biblioteca, Lector,
   Ajustes y Ajustes rápidos, y el estado `Modo avión: activado` en snapshot;
   47 tests OK.
@@ -93,9 +99,9 @@ Todas las versiones notables se documentan aquí. El formato sigue
 ### Verified
 
 - Kindle real (`10.0.1.32:2222`): `neoreader 0.10.0` desplegado (SHA-256
-  `7a66ccfa…`, app PID `12873`, Dropbear `12897`, `AMP_HOME` conectada). Los
+  `7a66ccfa…`, app PID `12873`, Dropbear `12897`, `MiRed` conectada). Los
   snapshots `verify-0100/home.pgm` y `networks.pgm` muestran `Wi-Fi ·
-  AMP_HOME`, `Modo avión` en host sin Wi-Fi y el botón **Olvidar**; 47 tests
+  MiRed`, `Modo avión` en host sin Wi-Fi y el botón **Olvidar**; 47 tests
   OK.
 
 ## [0.9.1] - 2026-12-16
@@ -116,7 +122,7 @@ Todas las versiones notables se documentan aquí. El formato sigue
 
 ### Verified
 
-- Kindle real (`10.0.1.32:2222`): `cmConnect AMP_HOME` responde `rc=0` y
+- Kindle real (`10.0.1.32:2222`): `cmConnect MiRed` responde `rc=0` y
   mantiene `cmState=CONNECTED`, `wpa_state=COMPLETED`, IP `10.0.1.32`; perfil
   de prueba creado y eliminado vía `createProfile`/`deleteProfile <netid>`
   quedando limpio `profileData`. No hay credenciales de otra red visible para
@@ -124,7 +130,7 @@ Todas las versiones notables se documentan aquí. El formato sigue
 - Refactorización verificada en host: `library`, `reader`, `quick` y `search`
   PGM idénticos 0.9.0→0.9.1; `home`/`settings`/`wifi`/`networks` solo cambian
   los dígitos de versión. Build ARMv7 0.9.1 (`0c3154f1…`) desplegado en Kindle
-  (`neoreader 0.9.1`, app PID `11132`, `AMP_HOME` conectada) con snapshots
+  (`neoreader 0.9.1`, app PID `11132`, `MiRed` conectada) con snapshots
   `verify-091` comparados frente a `verify-090`.
 
 ## [0.9.0] - 2026-12-16

@@ -60,7 +60,7 @@ oscuro persistido, sin pasar por KOReader.
 
 ## Wi-Fi, SSH y salida al sistema
 
-- **Red → Wi-Fi:** estado real `Conectado`, SSID `AMP_HOME`, IP `10.0.1.28`
+- **Red → Wi-Fi:** estado real `Conectado`, SSID `MiRed`, IP `10.0.1.28`
   (antes del cambio DHCP), toggle con `com.lab126.wifid`.
 - **Red → SSH:** subapartado propio; Dropbear de NeoReader gestionado por la
   app, puerto 2222, host key propia y reglas de iptables.
@@ -236,11 +236,11 @@ oscuro persistido, sin pasar por KOReader.
 - App activa PID `8306`; Dropbear propio PID `8330`.
 - Snapshots ARM en `/mnt/us/neoreader/verify-090/`:
   - `wifi-page.pgm`: Ajustes → Red → Wi-Fi con estado Conectado, SSID
-    `AMP_HOME`, IP `10.0.1.32`, botón **Redes Wi-Fi** y Actualizar estado.
-  - `networks.pgm`: escaneo real vía `wifid` con `AMP_HOME` (Señal 5/5 ·
-    Recordada), `ZTE_2.4G_x3CcHP` (5/5 · Protegida) y `Livebox6s-00E8`
+    `MiRed`, IP `10.0.1.32`, botón **Redes Wi-Fi** y Actualizar estado.
+  - `networks.pgm`: escaneo real vía `wifid` con `MiRed` (Señal 5/5 ·
+    Recordada), `Vecino_2G` (5/5 · Protegida) y `Invitados`
     (1/5 · Protegida); botón Actualizar.
-  - `password.pgm`: pantalla **Contraseña Wi-Fi** para `ZTE_2.4G_x3CcHP` con
+  - `password.pgm`: pantalla **Contraseña Wi-Fi** para `Vecino_2G` con
     teclado móvil ES/EN, campo enmascarado/placeholder, Limpiar y Conectar.
 - Test de flujo WiFi (red guardada, protegida con contraseña corta/validación,
   red abierta, error de conexión, vuelta y estado desactivado) y test de parseo
@@ -251,17 +251,17 @@ oscuro persistido, sin pasar por KOReader.
 ### Wi-Fi real en Kindle (10.0.1.32:2222, app 0.9.0 aún desplegada)
 
 - Estado previo sin cortar SSH: `cmState=CONNECTED`, `wpa_state=COMPLETED`,
-  `ssid=AMP_HOME`, `inet addr:10.0.1.32`.
-- `lipc-set-prop com.lab126.wifid cmConnect "AMP_HOME"` devolvió `rc=0`; al
-  primer sondeo: `state=CONNECTED`, `ssid=AMP_HOME`, `wpa_state=COMPLETED`,
+  `ssid=MiRed`, `inet addr:10.0.1.32`.
+- `lipc-set-prop com.lab126.wifid cmConnect "MiRed"` devolvió `rc=0`; al
+  primer sondeo: `state=CONNECTED`, `ssid=MiRed`, `wpa_state=COMPLETED`,
   IP `10.0.1.32` y SSH siguió respondiendo.
 - Ciclo de `createProfile`/`deleteProfile` con perfil de prueba temporal
-  (SSID `NeoReaderTestNet`, PSK generada con `wpa_passphrase` y nunca impresa):
+  (SSID `RedPrueba`, PSK generada con `wpa_passphrase` y nunca impresa):
   `createProfile rc=0` añadió `netid = (5)`; `deleteProfile 5` devolvió `rc=0`
   (el parámetro es el `netid` numérico, no el SSID) y `profileData` volvió a
   contener solo los 3 perfiles previos sin rastro del perfil de prueba.
-- Redes visibles en el escaneo (`AMP_HOME`, `ZTE_2.4G_x3CcHP`,
-  `Livebox6s-00E8`): todas `WPA2 PSK`; no hay credenciales de otra red para
+- Redes visibles en el escaneo (`MiRed`, `Vecino_2G`,
+  `Invitados`): todas `WPA2 PSK`; no hay credenciales de otra red para
   probar una asociación nueva extremo a extremo, por lo que esa prueba queda
   pendiente de que el usuario introduzca la contraseña desde la pantalla
   **Contraseña Wi-Fi**. El perfil dummy no se conectó.
@@ -288,11 +288,11 @@ oscuro persistido, sin pasar por KOReader.
 - Desplegado en Kindle (`10.0.1.32:2222`): SHA-256
   `0c3154f16ee12d547b06a28eec78ea0972af2d3a834e80c66011e0bc21b8817c`,
   `neoreader --version` devuelve `neoreader 0.9.1`; app PID `11132`,
-  Dropbear PID `11156`, enlace `AMP_HOME` con `wpa_state=COMPLETED` e IP
+  Dropbear PID `11156`, enlace `MiRed` con `wpa_state=COMPLETED` e IP
   `10.0.1.32`.
 - Snapshots ARM en `/mnt/us/neoreader/verify-091/` (`wifi-page`, `networks`,
   `password`): comparados con `verify-090`, solo cambian la versión, el
-  porcentaje de batería (41%→40%) y la ausencia puntual de `Livebox6s-00E8`
+  porcentaje de batería (41%→40%) y la ausencia puntual de `Invitados`
   en el escaneo; la pantalla de contraseña mantiene estructura y teclado.
 
 ## Release 0.10.0 (Olvidar red y estado en Home)
@@ -303,16 +303,16 @@ oscuro persistido, sin pasar por KOReader.
   eliminación real por `netid` ya quedó verificada en Kindle en la release
   0.9.1.
 - **Home:** la cabecera muestra junto a la batería el estado de red:
-  `Wi-Fi · AMP_HOME` conectado, `Wi-Fi sin conexión` o `Modo avión` con icono
+  `Wi-Fi · MiRed` conectado, `Wi-Fi sin conexión` o `Modo avión` con icono
   Wi-Fi tachado cuando el Wi-Fi está desactivado.
 - **Desplegado en Kindle (`10.0.1.32:2222`):** SHA-256
   `7a66ccfac3739f2b62759b61eb112cfd6ad4a12ae733d0d2d2e9536b989aaa5e`,
   `neoreader --version` devuelve `neoreader 0.10.0`; app PID `12873`,
-  Dropbear PID `12897`, `AMP_HOME` con `wpa_state=COMPLETED`, IP
+  Dropbear PID `12897`, `MiRed` con `wpa_state=COMPLETED`, IP
   `10.0.1.32`.
 - Snapshots ARM en `/mnt/us/neoreader/verify-0100/`: `home.pgm` muestra
-  `Wi-Fi · AMP_HOME` y batería 40%; `networks.pgm` muestra **Olvidar** en
-  `AMP_HOME` y chevrons en las redes protegidas; `wifi.pgm` mantiene la
+  `Wi-Fi · MiRed` y batería 40%; `networks.pgm` muestra **Olvidar** en
+  `MiRed` y chevrons en las redes protegidas; `wifi.pgm` mantiene la
   pantalla Wi-Fi. Snapshot de host con Wi-Fi ausente verificado visualmente
   con `Modo avión` y sin solapamientos.
 - `cargo test --workspace`: **47 tests OK** (19 app + 22 motor + 6 integración).
@@ -331,11 +331,11 @@ oscuro persistido, sin pasar por KOReader.
 - **Desplegado en Kindle (`10.0.1.32:2222`):** SHA-256
   `3882b9eafd1e1fb5b33b58f35b267b05a75f0975d178eb8d885e41b14191f361`,
   `neoreader --version` devuelve `neoreader 0.11.0`; app PID `13980`,
-  Dropbear PID `14004`, `AMP_HOME` con `wpa_state=COMPLETED`, IP
+  Dropbear PID `14004`, `MiRed` con `wpa_state=COMPLETED`, IP
   `10.0.1.32`.
 - Snapshots ARM en `/mnt/us/neoreader/verify-0110/`: `home`, `library`,
   `reader`, `quick`, `quick-airplane`, `settings`. `library` y `settings`
-  muestran `Wi-Fi · AMP_HOME`; `reader` muestra icono Wi-Fi compacto junto a
+  muestran `Wi-Fi · MiRed`; `reader` muestra icono Wi-Fi compacto junto a
   batería; `quick` incluye los tres botones de red; `quick-airplane` (toque
   simulado en snapshot, sin aplicar `set_enabled` al Kindle real) muestra
   `Modo avión` en cabecera, `Wi-Fi: desactivado` y `Modo avión: activado`.
@@ -351,7 +351,7 @@ oscuro persistido, sin pasar por KOReader.
 - **Desplegado en Kindle (`10.0.1.35:2222`, IP DHCP nueva):** SHA-256
   `24216479b1ec92c8e4e271dc7ab8da182dc99b736672bbf72227b13138247d71`,
   `neoreader --version` devuelve `neoreader 0.11.1`; app PID `16037`,
-  Dropbear PID `16061`, `AMP_HOME` con `wpa_state=COMPLETED`, IP
+  Dropbear PID `16061`, `MiRed` con `wpa_state=COMPLETED`, IP
   `10.0.1.35`.
 - Snapshots ARM en `/mnt/us/neoreader/verify-0111/`: `home.pgm` muestra solo
   icono Wi-Fi + batería sin texto; `settings.pgm` muestra el icono de avión
@@ -369,12 +369,12 @@ oscuro persistido, sin pasar por KOReader.
 - **Desplegado en Kindle (`10.0.1.36:2222`):** SHA-256
   `1388b2054aec975deea3903dfc6905242285fa6681d7eb3661cfa7d62b2fab69`,
   `neoreader --version` devuelve `neoreader 0.12.0`; app PID `17958`,
-  Dropbear PID `17982`, `AMP_HOME` con `wpa_state=COMPLETED`, IP
+  Dropbear PID `17982`, `MiRed` con `wpa_state=COMPLETED`, IP
   `10.0.1.36`.
 - Snapshot ARM `/mnt/us/neoreader/verify-0120/networks.pgm`: 5 filas — 3
-  visibles (`AMP_HOME` Recordada, `ZTE_2.4G_x3CcHP` Protegida,
-  `Livebox6s-00E8` Protegida) y las 2 guardadas fuera de alcance (`AMP_Home`
-  y `VIRGIN-telco_CA45`) como `Sin señal · Guardada` con **Olvidar**.
+  visibles (`MiRed` Recordada, `Vecino_2G` Protegida,
+  `Invitados` Protegida) y las 2 guardadas fuera de alcance (`Casa`
+  y `Trabajo`) como `Sin señal · Guardada` con **Olvidar**.
 - `cargo test --workspace`: **49 tests OK** (21 app + 22 motor + 6 integración).
 
 ## Pruebas
