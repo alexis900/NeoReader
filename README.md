@@ -1,26 +1,60 @@
 # NeoReader
 
-- **Estado:** primera versión visible `v0.1.0` desplegada y verificada en Kindle
+- **Estado:** UI funcional `v0.2.0` desplegada y verificada en Kindle
 - **Base:** KOReader `v2026.07.1` en Kindle PaperWhite 5 (`KindlePaperWhite5`)
 - **Estrategia:** plugin de KOReader con arquitectura modular propia
-- **Alcance actual:** Home Neo B/N + Ajustes; sin NeoServer, backend ni sincronización
+- **Alcance actual:** Home, Biblioteca, Colecciones, Progreso, Marcadores y Ajustes; sin NeoServer, backend ni sincronización
 
 NeoReader es la interfaz de usuario propia que se construye sobre el motor de
-lectura de KOReader. La fase 0 documento la arquitectura real y las
-alternativas; la fase 1 materializa una primera versión funcional del plugin.
+lectura de KOReader. La v0.2.0 sustituye la navegación periférica de KOReader
+por pantallas propias en blanco y negro, reutilizando su motor, sus datos y sus
+widgets.
 
-## Vista de la v0.1.0
+## Vistas de la v0.2.0
 
-![Home de NeoReader v0.1.0](docs/assets/neoreader-home.png)
+### Home
 
-La Home se renderiza en el Kindle PaperWhite 5 (1236 × 1648, 300 dpi) con
-datos reales de KOReader: última lectura y progreso (`ReadHistory` +
-`DocSettings`), contadores de historial y colecciones (`ReadCollection`).
+![Home de NeoReader v0.2.0](docs/assets/neoreader-home.png)
 
-La pantalla de Ajustes permite consultar dispositivo, pantalla, versión del
-motor y tema, además de activar/desactivar el autoarranque de NeoReader:
+Home en 1236 × 1648 con datos reales de KOReader: última lectura y progreso
+(`ReadHistory` + `DocSettings`), contadores de historial y colecciones
+(`ReadCollection`) y accesos a todas las secciones.
 
-![Ajustes de NeoReader v0.1.0](docs/assets/neoreader-settings.png)
+### Biblioteca
+
+![Biblioteca de NeoReader v0.2.0](docs/assets/neoreader-library.png)
+
+Reutiliza `FileChooser`/`BookList` de KOReader con filtro de documentos
+soportados. Si `home_dir` está vacía, abre `/mnt/us/documents`.
+
+### Colecciones
+
+![Colecciones de NeoReader v0.2.0](docs/assets/neoreader-collections.png)
+
+Lista las colecciones de `ReadCollection`; al pulsar una se abre su detalle con
+los libros y se puede abrir cualquiera en el lector.
+
+### Progreso
+
+![Progreso de NeoReader v0.2.0](docs/assets/neoreader-progress.png)
+
+Muestra el historial reciente con el porcentaje leído de cada libro desde
+`DocSettings`; pulsar un libro lo abre.
+
+### Marcadores
+
+![Marcadores de NeoReader v0.2.0](docs/assets/neoreader-bookmarks.png)
+
+Resume las anotaciones guardadas en `DocSettings` para los libros del
+historial; pulsar un libro con anotaciones lo abre.
+
+### Ajustes
+
+![Ajustes de NeoReader v0.2.0](docs/assets/neoreader-settings.png)
+
+Información del dispositivo, pantalla, motor y tema, con controles funcionales
+para activar/desactivar el autoarranque de NeoReader y el modo noche, además
+del botón Volver.
 
 ## Hallazgos que condicionan el diseño
 
@@ -34,8 +68,8 @@ motor y tema, además de activar/desactivar el autoarranque de NeoReader:
 - El motor de lectura está en `frontend/document/` y en
   `frontend/apps/reader/modules/`; NeoReader lo reutiliza sin sustituirlo.
 - `simpleui.koplugin` 3.2.0 estaba activo en el entorno original; se documenta
-  como precedente y riesgo. Para la demo v0.1.0 se desactiva temporalmente para
-  evitar que ambas interfaces compitan por el arranque.
+  como precedente y riesgo. Para la demo se desactiva para evitar que ambas
+  interfaces compitan por el arranque.
 
 ## Documentación
 
@@ -51,9 +85,9 @@ motor y tema, además de activar/desactivar el autoarranque de NeoReader:
 | [E-Ink](docs/eink.md) | Refresco parcial, memoria, animaciones y navegación rápida |
 | [Identidad visual](docs/visual-identity.md) | Tema Neo minimalista, geometría, tipografía e iconografía B/N |
 | [Riesgos técnicos](docs/risks.md) | Riesgos de versión, parcheo, plugins, memoria, licencia y seguridad |
-| [Roadmap](docs/roadmap.md) | Plan incremental y estado de la v0.1.0 |
+| [Roadmap](docs/roadmap.md) | Plan incremental y estado de la v0.2.0 |
 | [Seguridad](docs/security.md) | Restricciones, hallazgos y cambios de la demo |
-| [Auditoría completa](docs/audits/koreader-2026.07.1.md) | Informe técnico y verificación de la v0.1.0 |
+| [Auditoría completa](docs/audits/koreader-2026.07.1.md) | Informe técnico y verificación |
 
 ## Estructura del plugin
 
@@ -62,11 +96,20 @@ NeoReader.koplugin/
 ├── _meta.lua
 ├── main.lua
 ├── app.lua
+├── components/
+│   └── layout.lua
 ├── screens/
 │   ├── home.lua
+│   ├── library.lua
+│   ├── collections.lua
+│   ├── collection.lua
+│   ├── progress.lua
+│   ├── bookmarks.lua
 │   └── settings.lua
 ├── services/
-│   └── home.lua
+│   ├── home.lua
+│   ├── progress.lua
+│   └── bookmarks.lua
 └── theme/
     └── tokens.lua
 ```

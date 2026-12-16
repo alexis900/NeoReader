@@ -3,5 +3,5 @@ local _ = require("gettext")
 return {
     fullname = _("NeoReader"),
     description = _("Interfaz Neo minimalista para KOReader"),
-    version = "0.1.0",
+    version = "0.2.0",
 }

@@ -12,6 +12,28 @@ Todas las versiones notables se documentan aquí. El formato sigue
   cero para el MVP, mantener KOReader detrás de `services/reader.lua` y
   evaluar primero adaptadores a motores existentes si se busca independencia.
 
+## [0.2.0] - 2026-12-16
+
+### Added
+
+- UI funcional de NeoReader con navegación entre Home, Biblioteca, Colecciones,
+  Progreso, Marcadores y Ajustes.
+- `components/layout.lua` con helpers visuales compartidos.
+- `screens/library.lua`: explorador basado en `FileChooser`/`BookList` con
+  filtro de documentos soportados y fallback a `/mnt/us/documents` si
+  `home_dir` está vacía.
+- `screens/collections.lua` y `screens/collection.lua`: listado de colecciones
+  de `ReadCollection` y detalle de libros, con apertura en el lector.
+- `screens/progress.lua` y `services/progress.lua`: historial reciente con
+  porcentaje leído desde `DocSettings`.
+- `screens/bookmarks.lua` y `services/bookmarks.lua`: resumen de anotaciones
+  guardadas por libro.
+- Ajustes con toggle funcional de modo noche, además del autoarranque y Volver.
+- Home reorganizada en rejilla de acciones 2×2 + Ajustes.
+- Capturas de todas las vistas en `docs/assets/`.
+- Hook de desarrollo `NEOREADER_OPEN_SCREEN` para abrir una pantalla concreta y
+  capturarla en pruebas por SSH.
+
 - Auditoría técnica inicial de KOReader `v2026.07.1` en Kindle PaperWhite 5:
   arquitectura, módulos, widgets, navegación, refresco E-Ink, plugins,
   biblioteca y lector.

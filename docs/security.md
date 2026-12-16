@@ -33,7 +33,7 @@ auditoría y el despliegue de la demo, pero es una configuración de desarrollo:
 
 No se ha incluido ninguna contraseña, clave o token en el repositorio.
 
-## 3. Cambios realizados para la demo v0.1.0
+## 3. Cambios realizados para la demo v0.2.0
 
 Con autorización explícita del usuario para crear y mostrar una primera versión:
 

@@ -10,7 +10,7 @@ local Tokens = {
     bg = Blitbuffer.COLOR_WHITE,
 
     app_name = "NeoReader",
-    version = "0.1.0",
+    version = "0.2.0",
 
     font_title = 42,
     font_card_title = 24,
@@ -29,7 +29,10 @@ local Tokens = {
     border = Screen:scaleBySize(1),
     border_thick = Screen:scaleBySize(2),
     button_padding = Screen:scaleBySize(14),
+    button_padding_sm = Screen:scaleBySize(10),
     button_font_size = 22,
+    button_font_size_sm = 19,
+    grid_gap = Screen:scaleBySize(10),
 }
 
 return Tokens

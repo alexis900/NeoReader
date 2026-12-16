@@ -200,7 +200,13 @@ La captura muestra la Home NeoRenderer en 1236 × 1648 con:
 - pie con versión y resolución.
 
 La pantalla de Ajustes (`docs/assets/neoreader-settings.png`) muestra
-dispositivo, pantalla, versión del motor, tema y un control funcional de
-autoarranque, además del botón “Volver”. El flujo Home → Ajustes → toggle →
-Home se verificó con un tap sintético enviado con `UIManager:sendEvent`, que
-atraviesa el mismo `Button`/`InputContainer` que un toque real.
+dispositivo, pantalla, versión del motor, tema y controles funcionales de
+autoarranque y modo noche, además del botón “Volver”. El flujo Home → Ajustes →
+toggle → Home se verificó con un tap sintético enviado con
+`UIManager:sendEvent`, que atraviesa el mismo `Button`/`InputContainer` que un
+toque real.
+
+En la v0.2.0 se añadieron y capturaron las pantallas Biblioteca (con
+`FileChooser`), Colecciones, Progreso y Marcadores en `docs/assets/`. La prueba
+de apertura por SSH (`NEOREADER_OPEN_SCREEN`) confirmó que todas construyen y
+se pintan sin errores en 1236 × 1648.

@@ -7,12 +7,12 @@ de interfaz.
 
 ## Estado
 
-**Fase 1 — primera versión visible `v0.1.0`.** Base: KOReader `v2026.07.1` en
+**Fase 2 — UI funcional `v0.2.0`.** Base: KOReader `v2026.07.1` en
 Kindle Paperwhite 5 (`KindlePaperWhite5`, framebuffer 1236 × 1648, 300 dpi).
 Estrategia: plugin de KOReader (`NeoReader.koplugin`) con módulos propios
-desacoplados y el mínimo parcheo posible del core. Implementadas Home Neo B/N
-con datos reales de KOReader y pantalla de Ajustes de solo lectura. Sin
-NeoServer, backend, sincronización ni servicios externos.
+desacoplados y el mínimo parcheo posible del core. Implementadas Home,
+Biblioteca, Colecciones, Progreso, Marcadores y Ajustes con datos reales de
+KOReader. Sin NeoServer, backend, sincronización ni servicios externos.
 
 ## Reglas permanentes
 

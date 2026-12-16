@@ -28,13 +28,15 @@
 - [x] `simpleui` desactivado temporalmente y `start_with = "filemanager"` para
   evitar conflicto de arranque durante la demo.
 
-## Fase 2 — Biblioteca y colecciones propias
+## Fase 2 — Biblioteca y colecciones propias (v0.2.0)
 
-- [ ] `screens/library.lua` con `FileChooser`/`BookList`/`CoverBrowser`
-  reutilizados.
-- [ ] `screens/collections.lua` sobre `ReadCollection`.
-- [ ] Navegación de vuelta a Home desde el explorador y el lector.
-- [ ] Servicios `library.lua`, `history.lua`, `collections.lua` con pruebas.
+- [x] `screens/library.lua` con `FileChooser`/`BookList` reutilizados.
+- [x] `screens/collections.lua` y `screens/collection.lua` sobre
+  `ReadCollection`.
+- [x] Navegación de vuelta a Home desde las pantallas NeoReader.
+- [x] Servicios `progress.lua` y `bookmarks.lua` con datos de KOReader.
+- [ ] `screens/library.lua` con vistas mosaico/list propias y CoverBrowser
+  integrado.
 
 ## Fase 3 — Lector NeoReader
 
@@ -45,9 +47,11 @@
 
 ## Fase 4 — Estadísticas, ajustes y tema completo
 
-- [ ] `screens/progress.lua` sobre `ReaderStatistics`/`readerprogress.lua`.
-- [ ] `screens/bookmarks.lua` sobre `ReaderBookmark`/`BookmarkBrowser`.
-- [ ] `screens/settings.lua` editable sobre `TouchMenu`/`ConfigDialog`.
+- [x] `screens/progress.lua` con historial y progreso desde `DocSettings`.
+- [x] `screens/bookmarks.lua` como resumen de anotaciones del historial.
+- [x] `screens/settings.lua` con autoarranque y modo noche funcionales.
+- [ ] Estadísticas agregadas de `ReaderStatistics`/`readerprogress.lua`.
+- [ ] `screens/bookmarks.lua` con detalle y salto a la anotación.
 - [ ] Tokens de tema completos y componentes reutilizables.
 
 ## Fase 5 — Endurecimiento

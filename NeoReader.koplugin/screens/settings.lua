@@ -76,6 +76,11 @@ function Settings:init()
         return "Autoarranque NeoReader: " .. (on and "activado" or "desactivado")
     end
 
+    local function night_mode_label()
+        local on = G_reader_settings:isTrue("night_mode")
+        return "Modo noche: " .. (on and "activado" or "desactivado")
+    end
+
     local group = VerticalGroup:new{ align = "left" }
     table.insert(group, VerticalSpan:new{ width = Tokens.space_lg })
     table.insert(group, text_widget("Ajustes", Tokens.font_title, true, content_w))
@@ -123,6 +128,21 @@ function Settings:init()
         UIManager:setDirty(self, "ui")
     end, self)
     table.insert(group, autostart_btn)
+    table.insert(group, VerticalSpan:new{ width = Tokens.space_sm })
+
+    local night_btn
+    night_btn = neo_button(night_mode_label(), content_w, function()
+        local was_night = G_reader_settings:isTrue("night_mode")
+        Screen:toggleNightMode()
+        UIManager:setDirty("all", "full")
+        UIManager:ToggleNightMode(not was_night)
+        G_reader_settings:saveSetting("night_mode", not was_night)
+        pcall(function() G_reader_settings:flush() end)
+        logger.info("NeoReader: night mode toggled", was_night and "off" or "on")
+        night_btn:setText(night_mode_label(), content_w)
+        UIManager:setDirty(self, "ui")
+    end, self)
+    table.insert(group, night_btn)
 
     table.insert(group, VerticalSpan:new{ width = Tokens.space_lg })
     table.insert(group, neo_button("Volver", content_w, function()
