@@ -101,6 +101,9 @@ NeoReader.koplugin/
 ├── main.lua
 ├── app.lua
 ├── i18n.lua
+├── locale/
+│   ├── es.json
+│   └── en.json
 ├── components/
 │   └── layout.lua
 ├── screens/

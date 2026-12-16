@@ -8,10 +8,11 @@ Todas las versiones notables se documentan aquí. El formato sigue
 
 ### Added
 
-- Internacionalización de la UI con `i18n.lua`: catálogos `es` y `en`,
-  detección automática desde el ajuste `language` de KOReader y override de
-  desarrollo `NEOREADER_LANGUAGE`. Todas las pantallas, menús y servicios usan
-  claves traducibles. Captura inglesa en `docs/assets/neoreader-home-en.png`.
+- Internacionalización de la UI con `i18n.lua` y catálogos JSON externos en
+  `locale/es.json` y `locale/en.json`: detección automática desde el ajuste
+  `language` de KOReader y override de desarrollo `NEOREADER_LANGUAGE`. Todas
+  las pantallas, menús y servicios usan claves traducibles. Captura inglesa en
+  `docs/assets/neoreader-home-en.png`.
 
 - ADR 0001 de motor de lectura: recomendación de no escribir un motor desde
   cero para el MVP, mantener KOReader detrás de `services/reader.lua` y

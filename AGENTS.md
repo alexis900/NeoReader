@@ -51,8 +51,9 @@ KOReader. Sin NeoServer, backend, sincronización ni servicios externos.
 12. **Idioma.** Documentación y producto en español. Identificadores, rutas y
     código en inglés.
 13. **i18n.** Todo texto visible de NeoReader pasa por `require("i18n")` y
-    tiene clave en los catálogos `es` y `en` de `NeoReader.koplugin/i18n.lua`.
-    No se hardcodean literales visibles en pantallas ni servicios.
+    tiene clave en los catálogos JSON `es` y `en` de
+    `NeoReader.koplugin/locale/*.json`. No se hardcodean literales visibles en
+    pantallas ni servicios.
 14. **Licencia pendiente.** KOReader es AGPLv3. No se copia código de KOReader
     ni de plugins de terceros sin revisar antes las obligaciones de licencia.
 
