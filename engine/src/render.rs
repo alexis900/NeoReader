@@ -35,6 +35,22 @@ impl Bitmap {
         inked as f64 / self.pixels.len() as f64
     }
 
+    pub fn fill_rect(&mut self, x: i32, y: i32, width: u32, height: u32, value: u8) {
+        let x0 = x.max(0);
+        let y0 = y.max(0);
+        let x1 = (x + width as i32).min(self.width as i32);
+        let y1 = (y + height as i32).min(self.height as i32);
+        if x0 >= x1 || y0 >= y1 {
+            return;
+        }
+        for py in y0..y1 {
+            let row = py as usize * self.width as usize;
+            for px in x0..x1 {
+                self.pixels[row + px as usize] = value;
+            }
+        }
+    }
+
     pub fn to_pgm(&self) -> Vec<u8> {
         let header = format!("P5\n{} {}\n255\n", self.width, self.height);
         let mut out = Vec::with_capacity(header.len() + self.pixels.len());
@@ -49,11 +65,66 @@ impl Bitmap {
     }
 }
 
-/// The reading engine: owns embedded fonts and performs layout and rendering.
+/// The reading engine: owns embedded fonts and performs layout, rendering and
+/// reusable UI text drawing.
 #[derive(Clone)]
 pub struct Engine {
     regular: Font,
     bold: Font,
+}
+
+fn font_metrics_width(font: &Font, text: &str, size: f32) -> f32 {
+    let mut width = 0.0;
+    let mut previous: Option<char> = None;
+    for ch in text.chars() {
+        if let Some(prev) = previous {
+            if let Some(kern) = font.horizontal_kern(prev, ch, size) {
+                width += kern;
+            }
+        }
+        width += font.metrics(ch, size).advance_width;
+        previous = Some(ch);
+    }
+    width
+}
+
+fn blend_glyph(
+    bitmap: &mut Bitmap,
+    font: &Font,
+    ch: char,
+    size: f32,
+    x: f32,
+    baseline: f32,
+    foreground: u8,
+) {
+    let (metrics, coverage) = font.rasterize(ch, size);
+    if metrics.width == 0 || metrics.height == 0 {
+        return;
+    }
+    let gx = (x + metrics.xmin as f32).round() as i32;
+    let gy = (baseline - (metrics.ymin + metrics.height as i32) as f32).round() as i32;
+    let w = bitmap.width as i32;
+    let h = bitmap.height as i32;
+    for row in 0..metrics.height {
+        let py = gy + row as i32;
+        if py < 0 || py >= h {
+            continue;
+        }
+        for col in 0..metrics.width {
+            let px = gx + col as i32;
+            if px < 0 || px >= w {
+                continue;
+            }
+            let cov = coverage[row * metrics.width + col] as u16;
+            if cov == 0 {
+                continue;
+            }
+            let index = py as usize * bitmap.width as usize + px as usize;
+            let old = bitmap.pixels[index] as u16;
+            let new = (old * (255 - cov) + foreground as u16 * cov) / 255;
+            bitmap.pixels[index] = new as u8;
+        }
+    }
 }
 
 impl Engine {
@@ -67,6 +138,42 @@ impl Engine {
 
     pub fn paginate(&self, book: &Book, config: &LayoutConfig) -> Result<PagedBook> {
         paginate(book, config, &self.regular, &self.bold)
+    }
+
+    /// Width in pixels of a single line of text using the embedded fonts.
+    pub fn measure_text(&self, text: &str, size: f32, bold: bool) -> f32 {
+        let font = if bold { &self.bold } else { &self.regular };
+        font_metrics_width(font, text, size)
+    }
+
+    /// Draw a single line of text at a baseline position. `foreground` is a
+    /// grayscale value (0 black, 255 white) blended over the existing bitmap.
+    /// Returns the advance width in pixels.
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_text(
+        &self,
+        bitmap: &mut Bitmap,
+        text: &str,
+        x: f32,
+        baseline: f32,
+        size: f32,
+        bold: bool,
+        foreground: u8,
+    ) -> f32 {
+        let font = if bold { &self.bold } else { &self.regular };
+        let mut pen_x = x;
+        let mut previous: Option<char> = None;
+        for ch in text.chars() {
+            if let Some(prev) = previous {
+                if let Some(kern) = font.horizontal_kern(prev, ch, size) {
+                    pen_x += kern;
+                }
+            }
+            blend_glyph(bitmap, font, ch, size, pen_x, baseline, foreground);
+            pen_x += font.metrics(ch, size).advance_width;
+            previous = Some(ch);
+        }
+        pen_x - x
     }
 
     /// Render a 1-based page number into an 8-bit grayscale bitmap.
@@ -83,41 +190,18 @@ impl Engine {
         let width = config.page_width;
         let height = config.page_height;
         let mut bitmap = Bitmap::new(width, height, 255);
-        let w = width as i32;
-        let h = height as i32;
-
         for line in &page.lines {
             let font = if line.bold { &self.bold } else { &self.regular };
             for placed in &line.glyphs {
-                let (metrics, coverage) = font.rasterize(placed.ch, line.font_size);
-                if metrics.width == 0 || metrics.height == 0 {
-                    continue;
-                }
-                let gx = (config.margin_left + placed.x + metrics.xmin as f32).round() as i32;
-                let gy = (config.margin_top + line.baseline
-                    - (metrics.ymin + metrics.height as i32) as f32)
-                    .round() as i32;
-
-                for row in 0..metrics.height {
-                    let py = gy + row as i32;
-                    if py < 0 || py >= h {
-                        continue;
-                    }
-                    for col in 0..metrics.width {
-                        let px = gx + col as i32;
-                        if px < 0 || px >= w {
-                            continue;
-                        }
-                        let coverage = coverage[row * metrics.width + col];
-                        if coverage == 0 {
-                            continue;
-                        }
-                        let index = py as usize * width as usize + px as usize;
-                        let old = bitmap.pixels[index] as u16;
-                        let new = old * (255 - coverage as u16) / 255;
-                        bitmap.pixels[index] = new as u8;
-                    }
-                }
+                blend_glyph(
+                    &mut bitmap,
+                    font,
+                    placed.ch,
+                    line.font_size,
+                    config.margin_left + placed.x,
+                    config.margin_top + line.baseline,
+                    0,
+                );
             }
         }
         Ok(bitmap)

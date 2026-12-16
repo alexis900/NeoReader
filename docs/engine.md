@@ -1,110 +1,112 @@
-# Motor de lectura Rust 0.1.0
+# Motor de lectura Rust 0.2.0
 
-`neoreader-engine` es el motor de lectura propio de NeoReader, escrito en Rust
-desde cero y verificado en el Kindle PaperWhite 5. No utiliza KOReader,
-crengine, MuPDF ni FreeType para interpretar el documento.
+`neoreader-engine` es el motor propio de NeoReader: lectura, maquetación,
+paginación y render de páginas en Rust, sin KOReader, crengine, MuPDF ni
+FreeType. La versión 0.2.0 añade índice TOC, búsqueda y primitivas de dibujo
+para que la aplicación autónoma pueda construir su propia interfaz.
 
-## Alcance v0.1.0
+## Novedades 0.2.0 respecto a 0.1.0
+
+- **TOC EPUB:** lee el NCX declarado en el OPF y mapea cada `content src` al
+  bloque de inicio de su documento del spine. Si no hay NCX, genera el índice a
+  partir de los encabezados.
+- **Búsqueda:** `Book::search(query)` / `search_book` recorren todos los bloques
+  sin distinguir mayúsculas, devuelven bloque, offsets de caracteres y un
+  extracto de contexto.
+- **Primitivas UI:** `Bitmap::fill_rect`, `Engine::measure_text` y
+  `Engine::draw_text` con primer plano configurable (texto negro o blanco sobre
+  fondo invertido), reutilizando las fuentes embebidas y el rasterizado del
+  motor.
+- **CLI:** nuevos comandos `toc <libro>` y `search <libro> <texto>`; `info`
+  informa del número de entradas de TOC.
+- Ejemplo EPUB actualizado con tres capítulos, NCX real y dos páginas de
+  lectura en 1236 × 1648.
+
+## Alcance actual
 
 Incluido:
 
-- Lectura de **TXT** UTF-8 (con BOM) y Windows-1252 como respaldo.
-- Lectura de **HTML/XHTML** y **EPUB sin DRM**.
-- Extracción propia de `META-INF/container.xml`, OPF (`title`, `creator`,
-  manifest, spine) y XHTML del spine.
-- Modelo de bloques: párrafos, encabezados `h1`–`h6`, listas simples y saltos
-  `br`.
-- Decodificación de entidades XML/HTML habituales (`&amp;`, `&nbsp;`, `&#...;`,
-  acentos, comillas, etc.).
-- Maquetación propia: márgenes, tamaño de cuerpo, altura de línea, separación
-  de párrafos, escalado de encabezados, ajuste de palabras y corte de palabras
-  largas por caracteres.
-- Paginación determinista a 1236 × 1648 píxeles por defecto (PaperWhite 5).
-- Renderizado propio de glifos a un mapa de bits de 8 bits en escala de grises
-  (0 negro, 255 blanco) y salida PGM.
-- CLI `neoreader-engine` con `info`, `pages`, `text` y `render`.
-- Binario estático ARMv7 (`armv7-unknown-linux-musleabihf`) ejecutado en el
-  Kindle real.
+- TXT UTF-8 (BOM opcional) y Windows-1252 de respaldo.
+- HTML/XHTML y EPUB sin DRM.
+- Contenedor EPUB, OPF, manifest, spine, NCX, extracción XHTML y entidades
+  XML/HTML con implementación propia.
+- Modelo de bloques: párrafos, encabezados `h1`–`h6`, listas simples y `br`.
+- Layout propio: márgenes, cuerpo, interlineado, separación de párrafos,
+  encabezados escalados, ajuste de palabras, kerning de pares y corte de
+  palabras largas.
+- Paginación determinista (PaperWhite 5: 1236 × 1648 por defecto).
+- Render a bitmap gris de 8 bits y salida PGM.
+- API pública, CLI y pruebas.
 
-Fuera de v0.1.0:
+Fuera de 0.2.0:
 
-- Imágenes, CSS, fuentes incrustadas, ligaduras y shaping completo.
-- Justificación, partición silábica y kerning avanzado.
+- Imágenes, CSS, fuentes incrustadas, ligaduras/shaping completo.
+- Justificación, partición silábica y búsqueda con índices.
 - PDF, DjVu, MOBI/AZW3, KFX y DRM.
-- Selección de texto, búsqueda, anotaciones, diccionario y navegación TOC.
-- Caché incremental de páginas y adaptador LuaJIT/FFI para la UI.
-- Paginación dependiente del ancho de imágenes o de estilos complejos.
+- Selección de texto, anotaciones, diccionario y navegación TOC en la UI
+  (la API TOC ya existe en el motor).
+- Caché incremental de páginas y adaptador FFI/C ABI.
 
-## Qué es propio y qué son dependencias
+## Propio frente a dependencias
 
 Propio:
 
-- Tokenizador XML/HTML y decodificador de entidades (`src/markup.rs`).
-- Lector TXT/HTML/EPUB (contenedor, OPF, spine y extracción de texto) en
-  `src/book.rs`.
-- Modelo de bloques y documento.
-- Medición de palabras, kerning básico de pares, ajuste de líneas y paginación
-  estimada/real en `src/layout.rs`.
-- Composición de glifos rasterizados en bitmap y volcado PGM en
-  `src/render.rs`.
-- API pública, CLI y pruebas.
+- Tokenizador XML/HTML y entidades (`src/markup.rs`).
+- Parser TXT/HTML/EPUB, OPF, spine, NCX y extracción de bloques (`src/book.rs`).
+- Búsqueda, TOC y modelo de documento.
+- Layout, medición de palabras, ajuste y paginación (`src/layout.rs`).
+- Composición de glifos, bitmap, primitivas de UI y PGM (`src/render.rs`).
+- CLI, API y pruebas.
 
 Dependencias mínimas:
 
-| Crate | Uso | Motivo |
-|---|---|---|
-| `fontdue 0.9.5` | Parseo y rasterizado de glifos TrueType | No se reimplementa un rasterizador de fuentes en 0.1.0 |
-| `zip 2.6.1` | Contenedor ZIP/EPUB y DEFLATE | No se reimplementa el contenedor ZIP en 0.1.0 |
+| Crate | Uso |
+|---|---|
+| `fontdue 0.9.5` | Parseo y rasterizado de glifos TrueType |
+| `zip 2.6.1` | Contenedor ZIP/EPUB y DEFLATE |
 
-Las fuentes embebidas son **Droid Sans** y **Droid Sans Bold** (Apache-2.0),
-con su licencia en `engine/assets/DROID_FONT_LICENSE.txt`.
-
-## Uso
-
-```bash
-cargo run --release -p neoreader-engine -- --version
-cargo run --release -p neoreader-engine -- info engine/examples/sample.epub
-cargo run --release -p neoreader-engine -- pages engine/examples/sample.epub
-cargo run --release -p neoreader-engine -- render engine/examples/sample.epub --page 1 --out page-001.pgm
-```
-
-Opciones de `render`: `--page N`, `--out PATH`, `--width N`, `--height N`,
-`--font-size N`. La salida es un PGM P5 de 8 bits que puede convertirse a PNG
-para inspección.
+Fuentes embebidas: **Droid Sans** y **Droid Sans Bold** (Apache-2.0), con
+licencia en `engine/assets/DROID_FONT_LICENSE.txt`.
 
 ## Arquitectura
 
 ```text
 engine/
 ├── Cargo.toml
-├── assets/
-│   ├── DroidSans.ttf
-│   ├── DroidSans-Bold.ttf
-│   └── DROID_FONT_LICENSE.txt
-├── examples/
-│   ├── sample.txt
-│   └── sample.epub
+├── assets/                  # fuentes y licencia
+├── examples/                # sample.txt y sample.epub (3 capítulos, NCX)
 ├── src/
-│   ├── lib.rs        # API pública
-│   ├── main.rs       # CLI
-│   ├── book.rs       # TXT/HTML/EPUB → Book { metadata, blocks }
-│   ├── markup.rs     # tokenizador XML/HTML y entidades
-│   ├── layout.rs     # LayoutConfig → PagedBook { pages, lines, glyphs }
-│   ├── render.rs     # Engine: fuentes, rasterización, Bitmap, PGM
+│   ├── lib.rs               # API pública
+│   ├── main.rs              # CLI info/pages/render/toc/search/text
+│   ├── book.rs              # TXT/HTML/EPUB → Book { metadata, blocks, toc }
+│   ├── markup.rs            # tokenizador XML/HTML + entidades
+│   ├── layout.rs            # LayoutConfig → PagedBook
+│   ├── render.rs            # Engine, Bitmap, draw_text/fill_rect, PGM
 │   └── error.rs
-└── tests/
-    └── integration.rs
+└── tests/integration.rs
 ```
 
 Flujo:
 
 ```text
-open_book(path)
-   └─ TXT / HTML / EPUB → Book (metadatos + bloques)
-        └─ Engine::paginate(book, LayoutConfig)
-             └─ PagedBook (páginas → líneas → glifos con x y baseline)
-                  └─ Engine::render_page(doc, page_number)
-                       └─ Bitmap 1236×1648 gris 8 bits → PGM
+open_book(path) → Book { metadata, blocks, toc }
+   ├─ book.search(query) → Vec<SearchHit>
+   └─ Engine::paginate(book, LayoutConfig) → PagedBook
+        └─ Engine::render_page(doc, page) → Bitmap 1236×1648 gris 8 bits
+             ├─ Bitmap::write_pgm
+             └─ Engine::draw_text / Bitmap::fill_rect (UI de la app)
+```
+
+## Uso del motor
+
+```bash
+cargo run --release -p neoreader-engine -- --version
+cargo run --release -p neoreader-engine -- info engine/examples/sample.epub
+cargo run --release -p neoreader-engine -- toc engine/examples/sample.epub
+cargo run --release -p neoreader-engine -- search engine/examples/sample.epub "rust"
+cargo run --release -p neoreader-engine -- pages engine/examples/sample.epub
+cargo run --release -p neoreader-engine -- render engine/examples/sample.epub \
+  --page 1 --out page-001.pgm
 ```
 
 ## Verificación
@@ -115,31 +117,18 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-Resultado de la v0.1.0:
+- Motor: 15 tests unitarios + 6 de integración = 21.
+- Aplicación: 2 tests de flujo (Home → Biblioteca → Lector → página →
+  persistencia y reapertura).
+- Total workspace: 23 tests, clippy `-D warnings` y formato limpios.
+- Ebook de ejemplo: 3 entradas TOC, búsqueda "rust", 14 bloques, 299 palabras,
+  2 páginas en 1236 × 1648.
+- Verificado en Kindle con KOReader ausente de sus rutas activas; detalle en
+  `docs/audits/entrega-0.2.0.md`.
+- Las capturas y PGM de verificación quedan en local en `docs/assets/` y no se
+  suben a GitHub de momento.
 
-- `cargo test --workspace`: 16 tests OK (12 unitarios + 4 de integración).
-- `cargo clippy --workspace --all-targets -- -D warnings`: sin avisos.
-- `cargo fmt --all --check`: correcto.
-- Host: renderizado de `engine/examples/sample.epub` en 1236×1648, 2 páginas.
-- Kindle: binario estático ARMv7 ejecutado en el dispositivo:
-  - `neoreader-engine 0.1.0`
-  - `Format: EPUB`, `Title: El motor propio de NeoReader`,
-    `Blocks: 14`, `Words: 306`
-  - `Layout: 1236x1648 px, 2 pages (21 lines on page 1)`
-  - `page 1: 21 lines, 867 glyphs`
-  - `page 2: 15 lines, 644 glyphs`
-  - `render --page 1` y `render --page 2` generaron PGM de 1236×1648.
-
-Evidencia visual local (no versionada en GitHub):
-`docs/assets/engine-page1.png` y `docs/assets/engine-page2.png`, generados a
-partir de los PGM producidos en el Kindle y con SHA-256 coincidente al
-copiarlos al host. Se excluyen del repositorio por decisión expresa de no subir
-imágenes de momento.
-
-## Compilación para el Kindle
-
-Requisitos actuales del entorno de desarrollo: Rust 1.95 y el target
-`armv7-unknown-linux-musleabihf`.
+## Compilación ARMv7 para Kindle
 
 ```bash
 rustup target add armv7-unknown-linux-musleabihf
@@ -148,22 +137,15 @@ CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_LINKER="$RLD" \
   cargo build --release --workspace --target armv7-unknown-linux-musleabihf
 ```
 
-El resultado es un ELF ARM de 32 bits **estático**, sin dependencias de las
-bibliotecas de KOReader. En el Kindle de pruebas se desplegó en
-`/mnt/us/neoreader/engine/` y se ejecutó directamente por SSH:
+Salidas estáticas:
 
-```text
-/mnt/us/neoreader/engine/neoreader-engine info /mnt/us/neoreader/engine/examples/sample.epub
-/mnt/us/neoreader/engine/neoreader-engine pages /mnt/us/neoreader/engine/examples/sample.epub
-/mnt/us/neoreader/engine/neoreader-engine render /mnt/us/neoreader/engine/examples/sample.epub \
-  --page 2 --out /mnt/us/neoreader/engine/render/page-002.pgm
-```
+- `neoreader` (`neoreader-app 0.2.0`, ~1,4 MB) — app autónoma.
+- `neoreader-engine` (`neoreader-engine 0.2.0`, ~1,3 MB) — CLI del motor.
 
-## Próximos pasos del motor
+## Próximos hitos del motor
 
-1. API C ABI (`cdylib`/FFI) estable para LuaJIT y adaptador en
-   `NeoReader.koplugin/services/reader.lua`.
-2. Pantalla de lectura propia que consuma `PagedBook`/`Bitmap`.
-3. Imágenes, estilos básicos y EPUB más completo.
-4. Búsqueda, selección, TOC, marcadores y persistencia compatible.
-5. Caché de páginas y optimización de memoria en el PaperWhite 5.
+1. Imágenes y estilos básicos EPUB/HTML.
+2. Búsqueda/TOC en la UI del lector.
+3. Selección de texto, anotaciones y marcadores propios.
+4. Caché incremental de páginas y optimización de memoria.
+5. Endurecimiento con corpus de EPUB reales.

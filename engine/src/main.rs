@@ -11,6 +11,9 @@ USAGE:
     neoreader-engine info <book>
     neoreader-engine pages <book> [--width N] [--height N] [--font-size N]
     neoreader-engine render <book> [--page N] [--out PATH] [--width N] [--height N] [--font-size N]
+    neoreader-engine toc <book>
+    neoreader-engine search <book> <query>
+    neoreader-engine text <book>
 
 SUPPORTED FORMATS:
     .txt, .epub, .html, .xhtml
@@ -65,6 +68,7 @@ fn command_info(book_path: &str) -> Result<(), EngineError> {
     println!("Author: {}", book.metadata.author.as_deref().unwrap_or("—"));
     println!("Blocks: {}", book.blocks.len());
     println!("Words: {}", book.word_count());
+    println!("TOC entries: {}", book.toc.len());
     println!(
         "Layout: {}x{} px, {} pages ({} lines on page 1)",
         config.page_width,
@@ -115,6 +119,31 @@ fn command_text(book_path: &str) -> Result<(), EngineError> {
             BlockKind::Paragraph => println!("{}", block.text),
         }
         println!();
+    }
+    Ok(())
+}
+
+fn command_toc(book_path: &str) -> Result<(), EngineError> {
+    let book = open_book(book_path)?;
+    println!("TOC: {} entradas", book.toc.len());
+    for entry in &book.toc {
+        println!("bloque {:>3}: {}", entry.block + 1, entry.title);
+    }
+    Ok(())
+}
+
+fn command_search(book_path: &str, query: &str) -> Result<(), EngineError> {
+    let book = open_book(book_path)?;
+    let hits = book.search(query);
+    println!("Búsqueda {:?}: {} resultados", query, hits.len());
+    for hit in hits {
+        println!(
+            "bloque {:>3} [{}-{}]: {}",
+            hit.block_index + 1,
+            hit.char_start,
+            hit.char_end,
+            hit.preview
+        );
     }
     Ok(())
 }
@@ -188,6 +217,8 @@ fn run() -> Result<(), EngineError> {
     match args[0].as_str() {
         "info" if args.len() == 2 => command_info(&args[1]),
         "pages" if args.len() >= 2 => command_pages(&args[1], &args[2..]),
+        "toc" if args.len() == 2 => command_toc(&args[1]),
+        "search" if args.len() == 3 => command_search(&args[1], &args[2]),
         "text" if args.len() == 2 => command_text(&args[1]),
         "render" if args.len() >= 2 => command_render(&args[1], &args[2..]),
         other => Err(EngineError::InvalidConfig(format!(

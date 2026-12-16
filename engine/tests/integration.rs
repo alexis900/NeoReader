@@ -4,7 +4,7 @@ use neoreader_engine::{
 
 #[test]
 fn reports_version() {
-    assert_eq!(ENGINE_VERSION, "0.1.0");
+    assert_eq!(ENGINE_VERSION, "0.2.0");
 }
 
 #[test]
@@ -26,6 +26,44 @@ fn reads_and_paginates_txt_fixture() {
     let bitmap = engine.render_page(&document, 1).unwrap();
     assert_eq!((bitmap.width, bitmap.height), (1236, 1648));
     assert!(bitmap.ink_ratio() > 0.001);
+    assert_eq!(book.search("RUST").len(), 1);
+}
+
+#[test]
+fn exposes_epub_toc_and_searches_text() {
+    let data = include_bytes!("../examples/sample.epub");
+    let book = open_book_bytes("sample.epub", data).unwrap();
+    assert_eq!(book.toc.len(), 3);
+    assert_eq!(book.toc[0].title, "Capítulo 1: Desde cero");
+    assert_eq!(book.toc[1].title, "Capítulo 2: Pruébalo en el Kindle");
+    assert_eq!(book.toc[2].title, "Capítulo 3: Paginación");
+    assert!(book.toc[0].block < book.toc[1].block);
+    assert!(book.toc[1].block < book.toc[2].block);
+
+    let hits = book.search("neoreader");
+    assert!(!hits.is_empty());
+    assert!(hits
+        .iter()
+        .any(|h| h.preview.to_lowercase().contains("neoreader")));
+    assert!(book.search("zzzz-no-existe").is_empty());
+}
+
+#[test]
+fn engine_can_draw_ui_text_and_fill_rectangles() {
+    use neoreader_engine::Bitmap;
+    let engine = Engine::new().unwrap();
+    let mut bitmap = Bitmap::new(400, 120, 255);
+    bitmap.fill_rect(0, 0, 400, 50, 0);
+    assert_eq!(bitmap.pixels[0], 0);
+    let width = engine.measure_text("NeoReader", 28.0, true);
+    assert!(width > 50.0 && width < 300.0);
+    let mut ink = Bitmap::new(400, 120, 255);
+    let drawn = engine.draw_text(&mut ink, "NeoReader", 20.0, 80.0, 28.0, true, 0);
+    assert!((drawn - width).abs() < 0.01);
+    assert!(ink.ink_ratio() > 0.001);
+    let mut white_on_black = Bitmap::new(400, 120, 0);
+    engine.draw_text(&mut white_on_black, "Neo", 20.0, 80.0, 28.0, false, 255);
+    assert!(white_on_black.pixels.iter().any(|&p| p > 200));
 }
 
 #[test]

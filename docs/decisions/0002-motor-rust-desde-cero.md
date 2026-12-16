@@ -1,19 +1,21 @@
-# ADR 0002 — Motor de lectura propio en Rust 0.1.0
+# ADR 0002 — Motor de lectura propio en Rust
 
 - **Estado:** aceptada por decisión explícita del producto (sustituye la
-  recomendación de no escribir motor propio de ADR 0001)
+  recomendación de no escribir motor propio de ADR 0001); actualizada en 0.2.0
+  para servir a la aplicación autónoma sin KOReader (ADR 0003)
 - **Fecha:** 2026-12-16
-- **Ámbito:** `engine/` (`neoreader-engine` 0.1.0)
-- **Relacionado:** `docs/engine.md`, `docs/engine-port.md`,
-  `docs/decisions/0001-motor-de-lectura.md`
+- **Ámbito:** `engine/` (`neoreader-engine` 0.2.0)
+- **Relacionado:** `docs/engine.md`, `docs/app.md`,
+  `docs/decisions/0001-motor-de-lectura.md`,
+  `docs/decisions/0003-aplicacion-autonoma-rust.md`
 
 ## Decisión
 
-Se inicia un motor de lectura propio en **Rust**, versión **0.1.0**, sin
-depender de KOReader, crengine ni MuPDF. La UI de NeoReader seguirá siendo el
-plugin Lua/KOReader existente hasta que el motor exponga una integración
-estable; el motor se desarrolla como workspace Rust independiente dentro del
-repositorio.
+Se inicia un motor de lectura propio en **Rust**, versión **0.2.0**, sin
+depender de KOReader, crengine ni MuPDF. El motor es un workspace Rust
+independiente dentro del repositorio y la aplicación autónoma `app/`
+(`neoreader-app 0.2.0`) lo consume directamente, con su propia interfaz en
+Rust.
 
 ## Por qué Rust
 
@@ -23,14 +25,15 @@ repositorio.
   de KOReader.
 - Buena separación entre la lógica pura del motor y la capa de presentación.
 
-## Qué incluye la 0.1.0
+## Qué incluye la 0.2.0
 
 - Lector TXT, HTML/XHTML y EPUB sin DRM.
 - Tokenizador XML/HTML y decodificador de entidades propios.
-- Parser EPUB propio para contenedor, OPF, manifest, spine y XHTML.
+- Parser EPUB propio para contenedor, OPF, manifest, spine, XHTML y NCX.
+- TOC a partir de NCX o de encabezados y búsqueda insensible a mayúsculas.
 - Layout propio: estilos de bloque, ajuste de palabras, corte de palabras
   largas y paginación según viewport.
-- Render propio a bitmap de 8 bits (grises 0–255) y salida PGM.
+- Render propio a bitmap de 8 bits (grises 0–255), primitivas de UI y PGM.
 - Fuentes Droid Sans embebidas (Apache-2.0).
 - CLI y pruebas; binario ARMv7 estático ejecutado en el Kindle PaperWhite 5.
 
@@ -39,16 +42,18 @@ repositorio.
 - `zip` 2.6.1 (contenedor ZIP/EPUB y DEFLATE).
 - `fontdue` 0.9.5 (parseo TrueType y rasterizado de glifos).
 
-Todo lo demás (extracción de texto, estructura EPUB/HTML, layout, paginación,
-composición de página y CLI) es código propio del repositorio.
+Todo lo demás (extracción de texto, estructura EPUB/HTML, TOC, búsqueda,
+layout, paginación, composición de página, primitivas de UI y CLI) es código
+propio del repositorio.
 
 ## Consecuencias
 
 - Se abandona la restricción anterior de "no escribir motor desde cero";
   ADR 0001 queda como registro histórico y sus riesgos siguen siendo válidos.
-- El motor aún no está conectado a `ReaderUI`: la integración irá detrás de
-  `services/reader.lua` mediante FFI/C ABI o un adaptador de proceso.
-- No se modifica ni se sustituye el motor de KOReader todavía; la UI v0.2.0
-  sigue usando KOReader mientras el motor Rust alcanza paridad mínima.
+- La aplicación `app/` usa el motor directamente y dibuja su propia interfaz
+  sobre el framebuffer; no se usa `ReaderUI`, `services/reader.lua` ni ningún
+  complemento de KOReader.
+- La UI plugin `NeoReader.koplugin` queda como código histórico y no es el
+  objetivo de la 0.2.0.
 - La licencia del repositorio sigue pendiente de decisión; las fuentes
   embebidas conservan su licencia Apache-2.0 y las dependencias las suyas.

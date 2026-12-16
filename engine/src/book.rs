@@ -45,9 +45,24 @@ pub struct Block {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TocEntry {
+    pub title: String,
+    pub block: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SearchHit {
+    pub block_index: usize,
+    pub char_start: usize,
+    pub char_end: usize,
+    pub preview: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Book {
     pub metadata: BookMetadata,
     pub blocks: Vec<Block>,
+    pub toc: Vec<TocEntry>,
 }
 
 impl Book {
@@ -57,6 +72,77 @@ impl Book {
             .map(|b| b.text.split_whitespace().count())
             .sum()
     }
+
+    pub fn search(&self, query: &str) -> Vec<SearchHit> {
+        search_book(self, query)
+    }
+}
+
+fn preview_around(chars: &[char], start: usize, end: usize) -> String {
+    let before = 28usize;
+    let after = 28usize;
+    let from = start.saturating_sub(before);
+    let to = (end + after).min(chars.len());
+    let mut out = String::new();
+    if from > 0 {
+        out.push('…');
+    }
+    for ch in chars.iter().take(to).skip(from) {
+        if *ch == '\n' {
+            out.push(' ');
+        } else {
+            out.push(*ch);
+        }
+    }
+    if to < chars.len() {
+        out.push('…');
+    }
+    out
+}
+
+/// Case-insensitive text search over all reading blocks.
+pub fn search_book(book: &Book, query: &str) -> Vec<SearchHit> {
+    if query.is_empty() {
+        return Vec::new();
+    }
+    let needle = query.to_lowercase();
+    let needle_chars = needle.chars().count();
+    let mut hits = Vec::new();
+    for (block_index, block) in book.blocks.iter().enumerate() {
+        let haystack = block.text.to_lowercase();
+        let chars: Vec<char> = block.text.chars().collect();
+        let mut offset = 0;
+        while offset <= haystack.len() {
+            let Some(relative) = haystack[offset..].find(&needle) else {
+                break;
+            };
+            let byte_start = offset + relative;
+            let byte_end = byte_start + needle.len();
+            let char_start = haystack[..byte_start].chars().count();
+            let char_end = char_start + needle_chars;
+            hits.push(SearchHit {
+                block_index,
+                char_start,
+                char_end,
+                preview: preview_around(&chars, char_start, char_end),
+            });
+            offset = byte_end.max(byte_start + 1);
+        }
+    }
+    hits
+}
+
+fn toc_from_headings(blocks: &[Block]) -> Vec<TocEntry> {
+    let mut toc = Vec::new();
+    for (index, block) in blocks.iter().enumerate() {
+        if matches!(block.kind, BlockKind::Heading(_)) && !block.text.trim().is_empty() {
+            toc.push(TocEntry {
+                title: block.text.clone(),
+                block: index,
+            });
+        }
+    }
+    toc
 }
 
 pub fn open_book(path: impl AsRef<Path>) -> Result<Book> {
@@ -87,6 +173,7 @@ pub fn open_book_bytes(name: &str, data: &[u8]) -> Result<Book> {
                     "HTML document has no readable text".into(),
                 ));
             }
+            let toc = toc_from_headings(&blocks);
             Ok(Book {
                 metadata: BookMetadata {
                     title,
@@ -94,6 +181,7 @@ pub fn open_book_bytes(name: &str, data: &[u8]) -> Result<Book> {
                     format: BookFormat::Html,
                 },
                 blocks,
+                toc,
             })
         }
         "epub" => parse_epub(data),
@@ -206,6 +294,7 @@ fn parse_text_book(title: &str, text: &str) -> Result<Book> {
             format: BookFormat::Text,
         },
         blocks,
+        toc: Vec::new(),
     })
 }
 
@@ -291,6 +380,7 @@ fn parse_epub(data: &[u8]) -> Result<Book> {
     let mut manifest: HashMap<String, String> = HashMap::new();
     let mut manifest_html: Vec<String> = Vec::new();
     let mut spine: Vec<String> = Vec::new();
+    let mut ncx_href: Option<String> = None;
     let mut title = String::new();
     let mut author = String::new();
     let mut capture: Option<&'static str> = None;
@@ -312,11 +402,20 @@ fn parse_epub(data: &[u8]) -> Result<Book> {
                     if let (Some(id), Some(href)) = (attr(&attrs, "id"), attr(&attrs, "href")) {
                         manifest.insert(id.to_string(), href.to_string());
                         let href_lower = href.to_ascii_lowercase();
+                        let media_type = attr(&attrs, "media-type")
+                            .unwrap_or("")
+                            .to_ascii_lowercase();
                         if href_lower.ends_with(".xhtml")
                             || href_lower.ends_with(".html")
                             || href_lower.ends_with(".htm")
                         {
                             manifest_html.push(href.to_string());
+                        }
+                        if ncx_href.is_none()
+                            && (media_type == "application/x-dtbncx+xml"
+                                || href_lower.ends_with(".ncx"))
+                        {
+                            ncx_href = Some(href.to_string());
                         }
                     }
                 }
@@ -364,6 +463,7 @@ fn parse_epub(data: &[u8]) -> Result<Book> {
     }
 
     let mut blocks = Vec::new();
+    let mut block_starts: HashMap<String, usize> = HashMap::new();
     for href in spine_hrefs {
         let entry_name = resolve_href(&opf_path, &href);
         let content = match read_zip_entry(&mut archive, &entry_name) {
@@ -372,7 +472,9 @@ fn parse_epub(data: &[u8]) -> Result<Book> {
             Err(err) => return Err(err),
         };
         let html = decode_text(&content);
+        let start = blocks.len();
         blocks.extend(extract_html_blocks(&html));
+        block_starts.entry(entry_name).or_insert(start);
     }
 
     if blocks.is_empty() {
@@ -380,7 +482,117 @@ fn parse_epub(data: &[u8]) -> Result<Book> {
             "EPUB has no readable spine documents".into(),
         ));
     }
-    Ok(Book { metadata, blocks })
+
+    let mut toc = Vec::new();
+    if let Some(ncx_href) = ncx_href {
+        let ncx_path = resolve_href(&opf_path, &ncx_href);
+        if let Ok(ncx) = read_zip_entry(&mut archive, &ncx_path) {
+            toc = parse_ncx_toc(&decode_text(&ncx), &ncx_path, &block_starts);
+        }
+    }
+    if toc.is_empty() {
+        toc = toc_from_headings(&blocks);
+    }
+    Ok(Book {
+        metadata,
+        blocks,
+        toc,
+    })
+}
+
+fn resolve_ncx_target(ncx_path: &str, src: &str, block_starts: &HashMap<String, usize>) -> usize {
+    let target = resolve_href(ncx_path, src);
+    block_starts
+        .get(&target)
+        .copied()
+        .or_else(|| {
+            // Tolerate path/prefix differences between OPF and NCX.
+            block_starts.iter().find_map(|(path, &index)| {
+                if path.ends_with(&target) || target.ends_with(path.as_str()) {
+                    Some(index)
+                } else {
+                    None
+                }
+            })
+        })
+        .unwrap_or(0)
+}
+
+fn parse_ncx_toc(
+    ncx_markup: &str,
+    ncx_path: &str,
+    block_starts: &HashMap<String, usize>,
+) -> Vec<TocEntry> {
+    #[derive(Default)]
+    struct PendingNav {
+        order: usize,
+        title: String,
+        src: Option<String>,
+    }
+
+    let mut completed: Vec<PendingNav> = Vec::new();
+    let mut stack: Vec<PendingNav> = Vec::new();
+    let mut next_order = 0usize;
+    let mut nav_label_depth = 0usize;
+    let mut text_depth = 0usize;
+
+    for event in tokenize(ncx_markup) {
+        match event {
+            MarkupEvent::Start { name, attrs, .. } => match name.as_str() {
+                "navpoint" => {
+                    stack.push(PendingNav {
+                        order: next_order,
+                        ..PendingNav::default()
+                    });
+                    next_order += 1;
+                }
+                "navlabel" => nav_label_depth += 1,
+                "text" if nav_label_depth > 0 => text_depth += 1,
+                "content" => {
+                    if let (Some(nav), Some(src)) = (stack.last_mut(), attr(&attrs, "src")) {
+                        nav.src = Some(src.to_string());
+                    }
+                }
+                _ => {}
+            },
+            MarkupEvent::Text(text) => {
+                if text_depth > 0 {
+                    if let Some(nav) = stack.last_mut() {
+                        nav.title.push_str(&text);
+                    }
+                }
+            }
+            MarkupEvent::End { name } => match name.as_str() {
+                "text" => text_depth = text_depth.saturating_sub(1),
+                "navlabel" => nav_label_depth = nav_label_depth.saturating_sub(1),
+                "navpoint" => {
+                    if let Some(nav) = stack.pop() {
+                        if nav.src.is_some() && !nav.title.trim().is_empty() {
+                            completed.push(nav);
+                        }
+                    }
+                }
+                _ => {}
+            },
+        }
+    }
+
+    // Nested navPoints are closed inner-first; restore document (pre-order).
+    completed.sort_by_key(|nav| nav.order);
+    completed
+        .into_iter()
+        .filter_map(|nav| {
+            let src = nav.src?;
+            let title = nav.title.trim();
+            if title.is_empty() {
+                return None;
+            }
+            Some(TocEntry {
+                title: title.to_string(),
+                block: resolve_ncx_target(ncx_path, &src, block_starts),
+            })
+        })
+        .collect()
 }
 
 fn is_block_tag(name: &str) -> bool {
@@ -560,5 +772,56 @@ mod tests {
             resolve_href("OEBPS/content.opf", "../cover.xhtml"),
             "cover.xhtml"
         );
+    }
+
+    #[test]
+    fn searches_case_insensitively_across_blocks() {
+        let data = b"Primer parrafo con Rust.\n\nSegundo parrafo: rust y RUST.";
+        let book = open_book_bytes("sample.txt", data).unwrap();
+        let hits = book.search("rust");
+        assert_eq!(hits.len(), 3);
+        assert_eq!(hits[0].block_index, 0);
+        assert!(hits[0].preview.contains("Rust"));
+        assert_eq!(hits[1].block_index, 1);
+        assert!(book.search("").is_empty());
+        assert!(book.search("inexistente").is_empty());
+    }
+
+    #[test]
+    fn reads_nested_ncx_toc_in_document_order_and_ignores_fragments() {
+        let ncx = r#"<ncx><navMap>
+            <navPoint id="outer"><navLabel><text>Capítulo 1</text></navLabel>
+              <content src="Text/chapter1.xhtml#inicio"/>
+              <navPoint id="inner"><navLabel><text>Sección 1.1</text></navLabel>
+                <content src="Text/chapter1.xhtml#seccion"/>
+              </navPoint>
+            </navPoint>
+            <navPoint id="second"><navLabel><text>Capítulo 2</text></navLabel>
+              <content src="Text/chapter2.xhtml"/>
+            </navPoint>
+        </navMap></ncx>"#;
+        let starts = HashMap::from([
+            ("OEBPS/Text/chapter1.xhtml".to_string(), 2usize),
+            ("OEBPS/Text/chapter2.xhtml".to_string(), 9usize),
+        ]);
+        let toc = parse_ncx_toc(ncx, "OEBPS/toc.ncx", &starts);
+        assert_eq!(toc.len(), 3);
+        assert_eq!(toc[0].title, "Capítulo 1");
+        assert_eq!(toc[0].block, 2);
+        assert_eq!(toc[1].title, "Sección 1.1");
+        assert_eq!(toc[1].block, 2);
+        assert_eq!(toc[2].title, "Capítulo 2");
+        assert_eq!(toc[2].block, 9);
+    }
+
+    #[test]
+    fn builds_toc_from_html_headings() {
+        let html = b"<h1>Uno</h1><p>Texto</p><h2>Dos</h2><p>Mas</p>";
+        let book = open_book_bytes("doc.html", html).unwrap();
+        assert_eq!(book.toc.len(), 2);
+        assert_eq!(book.toc[0].title, "Uno");
+        assert_eq!(book.toc[0].block, 0);
+        assert_eq!(book.toc[1].title, "Dos");
+        assert_eq!(book.toc[1].block, 2);
     }
 }

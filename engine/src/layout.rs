@@ -405,6 +405,7 @@ mod tests {
                 kind: BlockKind::Paragraph,
                 text: text.into(),
             }],
+            toc: Vec::new(),
         }
     }
 

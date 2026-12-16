@@ -1,10 +1,10 @@
 # Frontera de motor y cambio futuro de motor
 
-> Nota de estado: ADR 0002 ya decidió iniciar un motor propio Rust
-> (`neoreader-engine 0.1.0` en `engine/`). Este documento describe la frontera
-> `services/reader.lua` que permitirá conectar ese motor (u otro adaptador) sin
-> reescribir la UI. Hasta que exista el adaptador, la UI v0.2.0 sigue usando
-> KOReader.
+> Nota de estado: documento histórico de la etapa en la que la UI era un
+> plugin de KOReader. ADR 0002 decidió iniciar un motor propio Rust
+> (`neoreader-engine`) y ADR 0003 sustituyó la interfaz Lua por la aplicación
+> autónoma `neoreader-app 0.2.0`, sin `services/reader.lua` ni KOReader.
+> Se conserva como referencia de la evaluación inicial.
 
 La recomendación de la auditoría era **reutilizar KOReader como motor** y
 sustituir la capa de interfaz. Eso no impide cambiar de idea más adelante, pero

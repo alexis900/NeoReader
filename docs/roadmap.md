@@ -1,75 +1,52 @@
 # Roadmap
 
-## Fase 0 — Auditoría y documentación (completada)
+## Fase 0 — Auditoría histórica (completada)
 
 - [x] Auditoría de KOReader `v2026.07.1` en Kindle PaperWhite 5.
 - [x] Inventario de arquitectura, módulos, widgets, navegación, refresco,
   plugins, biblioteca y lector.
-- [x] Comparativa de alternativas de integración y recomendación de plugin.
-- [x] Auditoría de reutilización de interfaz.
-- [x] Arquitectura modular de NeoReader y frontera de motor.
+- [x] Comparativa de alternativas de integración y auditoría de reutilización.
 - [x] Requisitos E-Ink, identidad visual, riesgos y seguridad.
-- [x] Plan incremental.
 
-## Fase 1 — Primera versión visible (v0.1.0, completada para demo)
+## Fases 1–5 — Plugin KOReader histórico (v0.1.0/v0.2.0, cerrado)
 
-- [x] Estructura `NeoReader.koplugin` con `_meta.lua`, `main.lua`, `app.lua`,
-  `screens/`, `theme/` y `services/`.
-- [x] Home Neo minimalista en blanco y negro con datos reales de KOReader:
-  historial, última lectura, progreso y número de colecciones.
-- [x] Pantalla de ajustes con información del dispositivo/motor y toggle
-  funcional de autoarranque, más botón “Volver”.
-- [x] Autoarranque de la Home desde `FileManager` y acción de menú
-  “Abrir NeoReader”.
-- [x] Integración de apertura de libro mediante `ReaderUI:showReader`.
-- [x] Despliegue en Kindle por SSH y captura de pantalla de verificación.
-- [x] Navegación Home → Ajustes → Home y toggle de autoarranque verificados con
-  tap sintético (mismo flujo de eventos que el toque real).
-- [x] `simpleui` desactivado temporalmente y `start_with = "filemanager"` para
-  evitar conflicto de arranque durante la demo.
+- [x] `NeoReader.koplugin` con Home, Biblioteca, Colecciones, Progreso,
+  Marcadores, Ajustes e i18n ES/EN.
+- [x] Verificación del plugin en Kindle y capturas locales.
+- [x] Decisión posterior: abandonar la compatibilidad KOReader y construir una
+  aplicación Rust autónoma (ADR 0003). Estas fases quedan como registro
+  histórico y no tienen trabajo pendiente en la arquitectura actual.
 
-## Fase 2 — Biblioteca y colecciones propias (v0.2.0)
-
-- [x] `screens/library.lua` con `FileChooser`/`BookList` reutilizados.
-- [x] `screens/collections.lua` y `screens/collection.lua` sobre
-  `ReadCollection`.
-- [x] Navegación de vuelta a Home desde las pantallas NeoReader.
-- [x] Servicios `progress.lua` y `bookmarks.lua` con datos de KOReader.
-- [ ] `screens/library.lua` con vistas mosaico/list propias y CoverBrowser
-  integrado.
-
-## Fase 3 — Lector NeoReader
-
-- [ ] Chrome propio sobre `ReaderUI` o adaptador `services/reader.lua`.
-- [ ] Barra superior/inferior mínima y sin animaciones.
-- [ ] Progreso y marcadores con `ReaderStatus`/`ReaderBookmark`.
-- [ ] Pruebas de cierre/reapertura, suspensión y persistencia de `DocSettings`.
-
-## Fase 4 — Estadísticas, ajustes y tema completo
-
-- [x] `screens/progress.lua` con historial y progreso desde `DocSettings`.
-- [x] `screens/bookmarks.lua` como resumen de anotaciones del historial.
-- [x] `screens/settings.lua` con autoarranque y modo noche funcionales.
-- [x] i18n ES/EN con detección desde KOReader y override de desarrollo.
-- [ ] Estadísticas agregadas de `ReaderStatistics`/`readerprogress.lua`.
-- [ ] `screens/bookmarks.lua` con detalle y salto a la anotación.
-- [ ] Tokens de tema completos y componentes reutilizables.
-
-## Fase 5 — Endurecimiento
-
-- [ ] Medición de refrescos, tiempos y memoria en el PW5 real.
-- [ ] Pruebas con `simpleui` desactivado y con otros plugins habituales.
-- [ ] Adaptador de compatibilidad por versión de KOReader.
-- [ ] Documentación de instalación, actualización y vuelta atrás.
-
-## Fase 6 — Motor de lectura propio Rust (v0.1.0, en curso)
+## Fase 6 — Motor Rust propio (0.1.0 → 0.2.0, completada)
 
 - [x] ADR 0002: decisión explícita de crear motor propio en Rust.
 - [x] `neoreader-engine 0.1.0`: TXT, HTML/XHTML y EPUB sin DRM.
 - [x] Parser EPUB/HTML, layout, paginación y render de 8 bits propios.
 - [x] CLI y pruebas; binario estático ARMv7 ejecutado en el Kindle.
-- [ ] Adaptador C ABI/LuaJIT y pantalla de lectura NeoReader con el motor.
-- [ ] Imágenes/CSS, selección, búsqueda, TOC y anotaciones.
-- [ ] Caché incremental y optimización de memoria en el PaperWhite 5.
+- [x] `neoreader-engine 0.2.0`: TOC EPUB/HTML, búsqueda y primitivas de UI.
+- [x] 20 tests del motor, clippy `-D warnings` y formato limpios.
 
-Ver `docs/engine.md` y `docs/decisions/0002-motor-rust-desde-cero.md`.
+## Fase 7 — Aplicación autónoma Rust (0.2.0, completada)
+
+- [x] ADR 0003: aplicación Rust standalone sin KOReader.
+- [x] `neoreader-app 0.2.0` (`neoreader`): Home, Biblioteca y Lector propios.
+- [x] Biblioteca que escanea TXT, HTML/XHTML y EPUB.
+- [x] Persistencia propia en `/mnt/us/neoreader/data/`.
+- [x] Framebuffer `/dev/fb0` con ioctls mxcfb MTK y entrada táctil evdev.
+- [x] CLI de snapshots y pruebas; 2 tests de flujo de la aplicación.
+- [x] Binario estático ARMv7 `neoreader` compilado para Kindle PaperWhite 5.
+
+## Próximos pasos (post-0.2.0)
+
+- [ ] Verificación en Kindle despierto: ejecutar `neoreader --once` y capturar
+  evidencia del framebuffer/evdev reales.
+- [ ] Búsqueda y TOC del motor en pantallas propias del lector.
+- [ ] Ajustes propios (tamaño, márgenes, interlineado, tema).
+- [ ] Imágenes y estilos básicos en EPUB/HTML.
+- [ ] Gestión de energía/suspensión, arranque automático y refresco parcial.
+- [ ] Caché incremental y optimización de memoria en PaperWhite 5.
+- [ ] Endurecimiento con corpus de EPUB reales.
+
+Ver `docs/engine.md`, `docs/app.md`,
+`docs/decisions/0002-motor-rust-desde-cero.md` y
+`docs/decisions/0003-aplicacion-autonoma-rust.md`.
