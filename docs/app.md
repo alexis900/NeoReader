@@ -1,8 +1,8 @@
-# NeoReader autónomo 0.11.1
+# NeoReader autónomo 0.12.0
 
-`neoreader-app` v0.11.1 es la aplicación autónoma de NeoReader para
+`neoreader-app` v0.12.0 es la aplicación autónoma de NeoReader para
 Kindle: no carga Lua, no usa módulos de KOReader, no lee sus ajustes ni
-escribe en sus directorios. Usa el motor Rust `neoreader-engine 0.11.1` y pinta
+escribe en sus directorios. Usa el motor Rust `neoreader-engine 0.12.0` y pinta
 su propia interfaz directamente en el framebuffer.
 
 ## Estructura
@@ -129,7 +129,10 @@ app/
       `open`/`wpa`/`wpa2`/`sae`) y usa `cmConnect`; los errores y el estado se
       muestran en pantalla. Las redes recordadas del escaneo muestran un botón
       **Olvidar** que borra el perfil con `deleteProfile <netid>` y refresca
-      la lista. La contraseña no se guarda en `settings.tsv`.
+      la lista. La lista incluye también **redes guardadas** de `wifid`
+      (`profileData`) aunque no aparezcan en el escaneo, marcadas `Sin señal ·
+      Guardada` con su botón Olvidar. La contraseña no se guarda en
+      `settings.tsv`.
   - **Sistema:** diagnóstico en vivo (batería, uptime, memoria), **Información**
     como subapartado (Dispositivo, Pantalla, Motor, Tema y créditos) y selector
     de **Idioma: Español / English**.
@@ -282,7 +285,7 @@ interactivo abierto.
 
 ## Verificación
 
-- `cargo test --workspace`: 47 tests (28 del motor + 19 de la aplicación).
+- `cargo test --workspace`: 49 tests (28 del motor + 21 de la aplicación).
 - `cargo clippy --workspace --all-targets -- -D warnings`: correcto.
 - `cargo fmt --all --check`: correcto.
 - Snapshots de host y Kindle verificados en 1236 × 1648: Home (con carrusel de

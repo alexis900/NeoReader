@@ -6,6 +6,26 @@ Todas las versiones notables se documentan aquí. El formato sigue
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-16
+
+### Added
+
+- **Redes Wi-Fi guardadas en la lista:** `platform::wifi::saved_networks()`
+  lee `profileData` (sin exponer PSK) y `scan_wifi_networks` fusiona los
+  perfiles guardados con el escaneo. Las redes guardadas fuera de alcance se
+  muestran al final como `Sin señal · Guardada`, conservan su botón **Olvidar**
+  y su `netid`; los perfiles visibles recuperan `known`/`netid` desde
+  `profileData` si el escaneo no los trae. Tests de parseo de perfiles y de
+  render/olvido de una red guardada fuera de alcance.
+
+### Verified
+
+- Kindle real (`10.0.1.36:2222`): `neoreader 0.12.0` desplegado (SHA-256
+  `1388b205…`, app PID `17958`, Dropbear `17982`, `AMP_HOME` conectada).
+  Snapshot `verify-0120/networks.pgm` muestra las 3 redes visibles y las 2
+  guardadas fuera de alcance (`AMP_Home`, `VIRGIN-telco_CA45`) con botón
+  Olvidar; 49 tests OK.
+
 ## [0.11.1] - 2026-12-16
 
 ### Changed

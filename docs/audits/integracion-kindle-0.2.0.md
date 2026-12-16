@@ -360,10 +360,27 @@ oscuro persistido, sin pasar por KOReader.
   activado**. Host sin Wi-Fi verificado con icono de avión junto a batería.
 - `cargo test --workspace`: **47 tests OK**.
 
+## Release 0.12.0 (redes guardadas)
+
+- `platform::wifi::saved_networks()` parsea `profileData` sin incluir `psk`;
+  `scan_wifi_networks` fusiona el escaneo con los perfiles guardados. Las redes
+  guardadas fuera de alcance aparecen al final como `Sin señal · Guardada` con
+  botón **Olvidar**; las visibles completan `known`/`netid` desde `profileData`.
+- **Desplegado en Kindle (`10.0.1.36:2222`):** SHA-256
+  `1388b2054aec975deea3903dfc6905242285fa6681d7eb3661cfa7d62b2fab69`,
+  `neoreader --version` devuelve `neoreader 0.12.0`; app PID `17958`,
+  Dropbear PID `17982`, `AMP_HOME` con `wpa_state=COMPLETED`, IP
+  `10.0.1.36`.
+- Snapshot ARM `/mnt/us/neoreader/verify-0120/networks.pgm`: 5 filas — 3
+  visibles (`AMP_HOME` Recordada, `ZTE_2.4G_x3CcHP` Protegida,
+  `Livebox6s-00E8` Protegida) y las 2 guardadas fuera de alcance (`AMP_Home`
+  y `VIRGIN-telco_CA45`) como `Sin señal · Guardada` con **Olvidar**.
+- `cargo test --workspace`: **49 tests OK** (21 app + 22 motor + 6 integración).
+
 ## Pruebas
 
 ```text
 cargo fmt --all --check                                OK
 cargo clippy --workspace --all-targets -- -D warnings  OK
-cargo test --workspace                                 47 tests OK
+cargo test --workspace                                 49 tests OK
 ```
