@@ -315,8 +315,48 @@ impl App {
         battery_right_edge: i32,
         top: i32,
     ) {
+        self.draw_status_indicators_inner(bitmap, battery_right_edge, top, true);
+    }
+
+    pub(crate) fn draw_status_indicators_no_clock(
+        &self,
+        bitmap: &mut Bitmap,
+        battery_right_edge: i32,
+        top: i32,
+    ) {
+        self.draw_status_indicators_inner(bitmap, battery_right_edge, top, false);
+    }
+
+    fn draw_status_indicators_inner(
+        &self,
+        bitmap: &mut Bitmap,
+        battery_right_edge: i32,
+        top: i32,
+        include_clock: bool,
+    ) {
+        if !self.settings.show_status_indicators {
+            return;
+        }
         let battery_left = self.draw_battery_indicator(bitmap, battery_right_edge, top);
-        self.draw_wifi_indicator(bitmap, battery_left - 12, top);
+        let wifi_left = self.draw_wifi_indicator(bitmap, battery_left - 12, top);
+        if include_clock && self.settings.show_clock {
+            let manual = if self.settings.clock_manual_enabled {
+                Some((
+                    self.settings.clock_manual_hour,
+                    self.settings.clock_manual_minute,
+                    self.settings.clock_manual_epoch,
+                ))
+            } else {
+                None
+            };
+            if let Some(clock) = crate::platform::clock::now_text(self.settings.clock_24h, manual) {
+                let size = 24.0;
+                let width = self.engine.measure_text(&clock, size, true);
+                let x = wifi_left - 16 - width as i32;
+                self.engine
+                    .draw_text(bitmap, &clock, x as f32, top as f32 + 26.0, size, true, 0);
+            }
+        }
     }
 
     pub(crate) fn draw_light_slider(

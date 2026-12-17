@@ -10,15 +10,11 @@ impl App {
         let choice_gap = 12;
         let choice_w = (content_w - 2 * choice_gap) / 3;
         let profiles = [
-            (
-                ReadingProfile::Compact,
-                "settings.profile_compact",
-                "profile",
-            ),
-            (ReadingProfile::Normal, "settings.profile_normal", "profile"),
-            (ReadingProfile::Large, "settings.profile_large", "profile"),
+            (ReadingProfile::Compact, "settings.profile_compact"),
+            (ReadingProfile::Normal, "settings.profile_normal"),
+            (ReadingProfile::Large, "settings.profile_large"),
         ];
-        for (index, (profile, key, _)) in profiles.iter().enumerate() {
+        for (index, (profile, key)) in profiles.iter().enumerate() {
             let rect = Rect {
                 x: MARGIN + index as i32 * (choice_w + choice_gap),
                 y: 526,
@@ -68,25 +64,39 @@ impl App {
                 format!("{:.0} pt", self.settings.font_size),
                 Action::FontDown,
                 Action::FontUp,
-                732,
+                724,
             ),
             (
                 self.t("settings.margins"),
                 format!("{:.0} px", self.settings.margin),
                 Action::MarginDown,
                 Action::MarginUp,
-                852,
+                860,
+            ),
+            (
+                self.t("settings.margin_top"),
+                format!("{:.0} px", self.settings.margin_top),
+                Action::MarginTopDown,
+                Action::MarginTopUp,
+                996,
+            ),
+            (
+                self.t("settings.margin_bottom"),
+                format!("{:.0} px", self.settings.margin_bottom),
+                Action::MarginBottomDown,
+                Action::MarginBottomUp,
+                1132,
             ),
             (
                 self.t("settings.line_height"),
                 format!("{:.2}", self.settings.line_height),
                 Action::LineHeightDown,
                 Action::LineHeightUp,
-                972,
+                1268,
             ),
         ];
         for (label, value, down, up, y) in groups {
-            self.draw_text(bmp, label, MARGIN, y - 20, 24.0, true, 0);
+            self.draw_text(bmp, label, MARGIN, y - 12, 22.0, true, 0);
             let side = 140;
             let gap = 14;
             let h = 72;
@@ -104,7 +114,7 @@ impl App {
                 h,
             };
             self.draw_frame(bmp, value_rect, 2, 0);
-            self.draw_text_centered(bmp, &value, value_rect, 28.0, true, 0);
+            self.draw_text_centered(bmp, &value, value_rect, 30.0, true, 0);
             let up_rect = Rect {
                 x: PAGE_W - MARGIN - side,
                 y,
@@ -118,9 +128,9 @@ impl App {
         let half_w = (content_w - half_gap) / 2;
         let justify_rect = Rect {
             x: MARGIN,
-            y: 1070,
+            y: 1404,
             w: half_w,
-            h: 64,
+            h: 56,
         };
         let justify_label = self.tf(
             "settings.justify",
@@ -139,9 +149,9 @@ impl App {
         );
         let indent_rect = Rect {
             x: MARGIN + half_w + half_gap,
-            y: 1070,
+            y: 1404,
             w: content_w - half_w - half_gap,
-            h: 64,
+            h: 56,
         };
         let indent_value = self.tf(
             "settings.em_value",
@@ -157,9 +167,9 @@ impl App {
         );
         let gap_rect = Rect {
             x: MARGIN,
-            y: 1150,
+            y: 1496,
             w: content_w,
-            h: 64,
+            h: 72,
         };
         let gap_value = self.tf(
             "settings.em_value",
@@ -177,7 +187,7 @@ impl App {
             bmp,
             self.t("settings.text_help"),
             MARGIN,
-            1262,
+            1600,
             22.0,
             false,
             0,

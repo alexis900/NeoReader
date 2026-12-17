@@ -246,7 +246,7 @@ dependencies = [
 
 [[package]]
 name = "neoreader-app"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "libc",
  "neoreader-engine",
@@ -254,7 +254,7 @@ dependencies = [
 
 [[package]]
 name = "neoreader-engine"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "fontdue",
  "image",

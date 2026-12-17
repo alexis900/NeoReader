@@ -60,7 +60,7 @@ fn settings_screen_toggles_and_persists() {
     assert!(app.tap(212, 416));
     assert_eq!(app.subpage(), None);
     let _ = app.render();
-    assert!(app.tap(618, 1148));
+    assert!(app.tap(618, 1316));
     assert_eq!(app.settings().language, Language::En);
     let _ = app.render();
 
@@ -88,28 +88,47 @@ fn settings_screen_toggles_and_persists() {
     assert!(app.tap(618, 656)); // Serif family
     assert_eq!(app.settings().font_family, FontFamily::Serif);
     let _ = app.render();
-    assert!(app.tap(341, 1102)); // justify on
+    assert!(app.tap(341, 1434)); // justify on
     assert!(app.settings().justify_text);
-    assert!(app.tap(341, 1102)); // justify off
+    assert!(app.tap(341, 1434)); // justify off
     assert!(!app.settings().justify_text);
     let _ = app.render();
-    assert!(app.tap(341, 1102)); // justify on again
+    assert!(app.tap(341, 1434)); // justify on again
     assert!(app.settings().justify_text);
     let _ = app.render();
-    assert!(app.tap(895, 1102)); // indent 0 -> 1 em
+    assert!(app.tap(895, 1434)); // indent 0 -> 1 em
     assert!((app.settings().paragraph_indent - 1.0).abs() < 0.001);
     assert_eq!(app.settings().reading_profile, ReadingProfile::Custom);
     let _ = app.render();
-    assert!(app.tap(618, 1182)); // paragraph gap 0.5 -> 1.0 em
+    // Scroll only the inner content; header/tabs/footer stay fixed.
+    assert!(!app.drag(618, 1200));
+    assert!(!app.drag(618, 1000));
+    assert_eq!(app.scroll_y, 0);
+    assert!(app.tap(618, 1000)); // release applies the scroll once
+    assert_eq!(app.scroll_y, 176);
+    let _ = app.render();
+    assert!(app.tap(618, 1356)); // paragraph gap screen y = 1532 - 176
     assert!((app.settings().paragraph_gap - 1.0).abs() < 0.001);
     let _ = app.render();
-    assert!(app.tap(1094, 768)); // font size +2
+    // Scroll back to top of the div.
+    assert!(!app.drag(618, 900));
+    assert!(!app.drag(618, 1200));
+    assert!(app.tap(618, 1200));
+    assert_eq!(app.scroll_y, 0);
+    let _ = app.render();
+    assert!(app.tap(1094, 760)); // font size +2
     assert_eq!(app.settings().font_size, 40.0);
     let _ = app.render();
-    assert!(app.tap(142, 888)); // margin -12
+    assert!(app.tap(142, 896)); // side margin -12
     assert_eq!(app.settings().margin, 60.0);
     let _ = app.render();
-    assert!(app.tap(1094, 1008)); // line height +0.1
+    assert!(app.tap(1094, 1032)); // top margin +12
+    assert_eq!(app.settings().margin_top, 100.0);
+    let _ = app.render();
+    assert!(app.tap(142, 1168)); // bottom margin -12
+    assert_eq!(app.settings().margin_bottom, 84.0);
+    let _ = app.render();
+    assert!(app.tap(1094, 1304)); // line height +0.1
     assert!((app.settings().line_height - 1.55).abs() < 0.001);
     let _ = app.render();
     assert!(app.tap(212, 416));
@@ -133,7 +152,24 @@ fn settings_screen_toggles_and_persists() {
     assert!(app.settings().invert_touch_zones);
     let _ = app.render();
     assert!(app.tap(618, 1338));
+    assert_eq!(app.subpage(), Some(SettingsSubpage::Display));
+    let display_page = app.render();
+    assert!(display_page.ink_ratio() > 0.001);
+    assert!(app.tap(618, 582));
     assert_eq!(app.settings().refresh_mode, RefreshMode::Full);
+    let _ = app.render();
+    assert!(app.tap(618, 682));
+    assert_eq!(app.settings().full_refresh_every, 16);
+    let _ = app.render();
+    assert!(app.tap(341, 808)); // reader header off
+    assert!(!app.settings().show_reader_header);
+    let _ = app.render();
+    assert!(app.tap(895, 920)); // status indicators off
+    assert!(!app.settings().show_status_indicators);
+    let _ = app.render();
+    assert!(app.tap(212, 416));
+    assert_eq!(app.subpage(), None);
+    let _ = app.render();
 
     // Red: SSH subpage and Wi-Fi subpage.
     assert!(app.tap(341, 312));
@@ -173,6 +209,9 @@ fn settings_screen_toggles_and_persists() {
     assert!(!app2.settings().autostart);
     assert_eq!(app2.settings().ssh_mode, SshMode::PublicKey);
     assert_eq!(app2.settings().refresh_mode, RefreshMode::Full);
+    assert_eq!(app2.settings().full_refresh_every, 16);
+    assert!(!app2.settings().show_reader_header);
+    assert!(!app2.settings().show_status_indicators);
     assert_eq!(app2.settings().reading_profile, ReadingProfile::Custom);
     assert_eq!(app2.settings().font_family, FontFamily::Serif);
     assert!(app2.settings().justify_text);
@@ -193,8 +232,16 @@ fn settings_screen_toggles_and_persists() {
     assert!(saved.contains("language\ten"));
     assert!(saved.contains("font_size\t40.0"));
     assert!(saved.contains("margin\t60.0"));
+    assert!(saved.contains("margin_top\t100.0"));
+    assert!(saved.contains("margin_bottom\t84.0"));
     assert!(saved.contains("line_height\t1.55"));
     assert!(saved.contains("refresh_mode\tfull"));
+    assert!(saved.contains("full_refresh_every\t16"));
+    assert!(saved.contains("show_reader_header\t0"));
+    assert!(saved.contains("show_reader_footer\t1"));
+    assert!(saved.contains("show_reader_progress\t1"));
+    assert!(saved.contains("show_status_indicators\t0"));
+    assert!(saved.contains("sleep_screen\tcurrent"));
     assert!(saved.contains("reading_profile\tcustom"));
     assert!(saved.contains("font_family\tserif"));
     assert!(saved.contains("justify_text\t1"));

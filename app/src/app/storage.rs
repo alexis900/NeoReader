@@ -51,6 +51,10 @@ pub(crate) fn format_uptime(lang: Language, minutes: u64) -> String {
     }
 }
 
+fn parse_finite_f32(value: &str) -> Option<f32> {
+    value.trim().parse::<f32>().ok().filter(|v| v.is_finite())
+}
+
 pub(crate) fn load_settings(data_dir: &Path) -> AppSettings {
     let mut settings = AppSettings::default();
     let mut loaded_ssh_mode: Option<SshMode> = None;
@@ -81,17 +85,27 @@ pub(crate) fn load_settings(data_dir: &Path) -> AppSettings {
                     }
                 }
                 "font_size" => {
-                    if let Ok(size) = value.trim().parse::<f32>() {
+                    if let Some(size) = parse_finite_f32(value) {
                         settings.font_size = size.clamp(24.0, 64.0);
                     }
                 }
                 "margin" => {
-                    if let Ok(margin) = value.trim().parse::<f32>() {
+                    if let Some(margin) = parse_finite_f32(value) {
                         settings.margin = margin.clamp(24.0, 180.0);
                     }
                 }
+                "margin_top" => {
+                    if let Some(margin) = parse_finite_f32(value) {
+                        settings.margin_top = margin.clamp(24.0, 240.0);
+                    }
+                }
+                "margin_bottom" => {
+                    if let Some(margin) = parse_finite_f32(value) {
+                        settings.margin_bottom = margin.clamp(24.0, 240.0);
+                    }
+                }
                 "line_height" => {
-                    if let Ok(line_height) = value.trim().parse::<f32>() {
+                    if let Some(line_height) = parse_finite_f32(value) {
                         settings.line_height = line_height.clamp(1.0, 2.4);
                     }
                 }
@@ -101,6 +115,13 @@ pub(crate) fn load_settings(data_dir: &Path) -> AppSettings {
                 "refresh_mode" => {
                     settings.refresh_mode = RefreshMode::from_code(value);
                 }
+                "full_refresh_every" => {
+                    if let Ok(every) = value.trim().parse::<u32>() {
+                        if matches!(every, 0 | 4 | 8 | 16 | 32) {
+                            settings.full_refresh_every = every;
+                        }
+                    }
+                }
                 "reading_profile" => {
                     settings.reading_profile = ReadingProfile::from_code(value);
                 }
@@ -109,12 +130,12 @@ pub(crate) fn load_settings(data_dir: &Path) -> AppSettings {
                 }
                 "justify_text" => settings.justify_text = value.trim() == "1",
                 "paragraph_indent" => {
-                    if let Ok(indent) = value.trim().parse::<f32>() {
+                    if let Some(indent) = parse_finite_f32(value) {
                         settings.paragraph_indent = indent.clamp(0.0, 4.0);
                     }
                 }
                 "paragraph_gap" => {
-                    if let Ok(gap) = value.trim().parse::<f32>() {
+                    if let Some(gap) = parse_finite_f32(value) {
                         settings.paragraph_gap = gap.clamp(0.0, 3.0);
                     }
                 }
@@ -124,6 +145,35 @@ pub(crate) fn load_settings(data_dir: &Path) -> AppSettings {
                 "library_view" => {
                     settings.library_view = LibraryView::from_code(value);
                 }
+                "show_reader_header" => settings.show_reader_header = value.trim() == "1",
+                "show_reader_footer" => settings.show_reader_footer = value.trim() == "1",
+                "show_reader_progress" => settings.show_reader_progress = value.trim() == "1",
+                "show_status_indicators" => settings.show_status_indicators = value.trim() == "1",
+                "show_clock" => settings.show_clock = value.trim() == "1",
+                "clock_24h" => settings.clock_24h = value.trim() == "1",
+                "clock_manual_enabled" => {
+                    settings.clock_manual_enabled = value.trim() == "1";
+                }
+                "clock_manual_hour" => {
+                    if let Ok(hour) = value.trim().parse::<u8>() {
+                        if hour < 24 {
+                            settings.clock_manual_hour = hour;
+                        }
+                    }
+                }
+                "clock_manual_minute" => {
+                    if let Ok(minute) = value.trim().parse::<u8>() {
+                        if minute < 60 {
+                            settings.clock_manual_minute = minute;
+                        }
+                    }
+                }
+                "clock_manual_epoch" => {
+                    if let Ok(epoch) = value.trim().parse::<i64>() {
+                        settings.clock_manual_epoch = epoch.max(0);
+                    }
+                }
+                "sleep_screen" => settings.sleep_screen = SleepScreen::from_code(value),
                 _ => {}
             }
         }
@@ -150,6 +200,23 @@ pub(crate) fn sleep_timeout_label(lang: Language, minutes: u32) -> String {
     } else {
         i18n::fmt(lang, "common.minutes", &[&minutes.to_string()])
     }
+}
+
+pub(crate) fn full_refresh_label(lang: Language, every: u32) -> String {
+    if every == 0 {
+        i18n::tr(lang, "settings.refresh_every_never").to_string()
+    } else {
+        i18n::fmt(lang, "settings.refresh_every_pages", &[&every.to_string()])
+    }
+}
+
+pub(crate) fn sleep_screen_label(lang: Language, screen: SleepScreen) -> String {
+    let key = match screen {
+        SleepScreen::Current => "settings.sleep_current",
+        SleepScreen::Cover => "settings.sleep_cover",
+        SleepScreen::Minimal => "settings.sleep_minimal",
+    };
+    i18n::tr(lang, key).to_string()
 }
 
 pub(crate) fn ssh_mode_label(lang: Language, mode: SshMode) -> String {

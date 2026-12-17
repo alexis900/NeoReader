@@ -37,6 +37,8 @@ pub struct App {
     pub(crate) settings: AppSettings,
     pub(crate) settings_section: SettingsSection,
     pub(crate) subpage: Option<SettingsSubpage>,
+    pub(crate) settings_confirm: Option<SettingsConfirm>,
+    pub(crate) settings_message: Option<String>,
     pub(crate) wifi_status: WifiStatus,
     pub(crate) wifi_change: Option<bool>,
     pub(crate) wifi_networks: Vec<WifiNetwork>,
@@ -69,6 +71,10 @@ pub struct App {
     pub(crate) note_edit_index: Option<usize>,
     pub(crate) note_buffer: String,
     pub(crate) quick_open: bool,
+    pub(crate) scroll_y: i32,
+    pub(crate) scroll_max: i32,
+    pub(crate) scroll_drag: Option<ScrollDrag>,
+    pub(crate) suppress_tap: bool,
     pub(crate) keyboard_shift: bool,
     pub(crate) keyboard_symbols: bool,
     pub(crate) exit_requested: bool,
@@ -80,17 +86,15 @@ pub struct App {
     pub(crate) last_refresh_full: bool,
     pub(crate) partial_refresh_streak: u32,
     pub(crate) partial_next: bool,
+    pub(crate) force_full_next: bool,
     pub message: Option<String>,
 }
 
 pub(crate) const MARGIN: i32 = 72;
 pub(crate) const PAGE_W: i32 = 1236;
 pub(crate) const PAGE_H: i32 = 1648;
-pub(crate) const LIBRARY_PER_PAGE: usize = 5;
-pub(crate) const LIBRARY_GRID_PER_PAGE: usize = 9;
 pub(crate) const HOME_CAROUSEL_PER_PAGE: usize = 3;
 pub(crate) const PAGE_CACHE_CAPACITY: usize = 8;
-pub(crate) const AUTO_FULL_REFRESH_EVERY: u32 = 8;
 pub(crate) const TOC_PER_PAGE: usize = 7;
 pub(crate) const BOOKMARKS_PER_PAGE: usize = 7;
 pub(crate) const NOTES_PER_PAGE: usize = 5;

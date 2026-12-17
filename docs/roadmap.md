@@ -27,7 +27,7 @@
 - [x] CLI de snapshots y pruebas; 2 tests de flujo de la aplicación.
 - [x] Binario estático ARMv7 `neoreader` compilado para Kindle PaperWhite 5.
 
-## Próximos pasos (post-0.13.0)
+## Próximos pasos (post-0.14.0)
 
 - [ ] Verificación en Kindle despierto: ejecutar `neoreader --once` y capturar
   evidencia del framebuffer/evdev reales.

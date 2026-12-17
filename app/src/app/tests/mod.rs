@@ -3,6 +3,7 @@ use crate::i18n::Language;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+mod extras;
 mod overlays;
 mod reader;
 mod settings;

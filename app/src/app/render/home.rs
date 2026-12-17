@@ -264,8 +264,7 @@ impl App {
             &[APP_VERSION, &PAGE_W.to_string(), &PAGE_H.to_string()],
         );
         self.draw_text(&mut bmp, &footer, MARGIN, PAGE_H - 56, 18.0, false, 0);
-        let battery_left = self.draw_battery_indicator(&mut bmp, PAGE_W - MARGIN, 56);
-        self.draw_wifi_indicator(&mut bmp, battery_left - 12, 56);
+        self.draw_status_indicators(&mut bmp, PAGE_W - MARGIN, 56);
         bmp
     }
 }

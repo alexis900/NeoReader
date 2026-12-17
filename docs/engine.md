@@ -1,4 +1,4 @@
-# Motor de lectura Rust 0.13.0
+# Motor de lectura Rust 0.14.0
 
 `neoreader-engine` es el motor propio de NeoReader: lectura, maquetación,
 paginación y render de páginas en Rust, sin KOReader, crengine, MuPDF ni
@@ -219,8 +219,8 @@ CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_LINKER="$RLD" \
 
 Salidas estáticas:
 
-- `neoreader` (`neoreader-app 0.13.0`) — app autónoma.
-- `neoreader-engine` (`neoreader-engine 0.13.0`) — CLI del motor.
+- `neoreader` (`neoreader-app 0.14.0`) — app autónoma.
+- `neoreader-engine` (`neoreader-engine 0.14.0`) — CLI del motor.
 
 ## Próximos hitos del motor
 

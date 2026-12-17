@@ -7,6 +7,9 @@ impl App {
                 self.screen = Screen::Settings;
                 self.settings_section = SettingsSection::General;
                 self.subpage = None;
+                self.settings_confirm = None;
+                self.settings_message = None;
+                self.reset_scroll();
                 true
             }
             Action::ToggleAutostart => {
@@ -32,10 +35,16 @@ impl App {
                 let changed = self.settings_section != section || self.subpage.is_some();
                 self.settings_section = section;
                 self.subpage = None;
+                self.settings_confirm = None;
+                self.settings_message = None;
+                self.reset_scroll();
                 changed
             }
             Action::OpenSubpage(page) => {
                 self.subpage = Some(page);
+                self.settings_confirm = None;
+                self.settings_message = None;
+                self.reset_scroll();
                 self.ssh_message = None;
                 if page == SettingsSubpage::Wifi {
                     self.wifi_status = platform::wifi::status();
@@ -46,6 +55,9 @@ impl App {
             }
             Action::BackToRoot if self.subpage.is_some() => {
                 self.subpage = None;
+                self.settings_confirm = None;
+                self.settings_message = None;
+                self.reset_scroll();
                 true
             }
             Action::SetLightLevel(level) => {
@@ -145,6 +157,144 @@ impl App {
                 self.apply_reading_settings();
                 true
             }
+            Action::CycleFullRefreshEvery => {
+                const OPTIONS: [u32; 5] = [4, 8, 16, 32, 0];
+                let index = OPTIONS
+                    .iter()
+                    .position(|value| *value == self.settings.full_refresh_every)
+                    .unwrap_or(1);
+                let next = OPTIONS[(index + 1) % OPTIONS.len()];
+                if next == self.settings.full_refresh_every {
+                    return false;
+                }
+                self.settings.full_refresh_every = next;
+                let _ = self.save_settings();
+                true
+            }
+            Action::MarginTopDown | Action::MarginTopUp => {
+                let delta = if matches!(action, Action::MarginTopDown) {
+                    -12.0
+                } else {
+                    12.0
+                };
+                let next = (self.settings.margin_top + delta).clamp(24.0, 240.0);
+                if (next - self.settings.margin_top).abs() < f32::EPSILON {
+                    return false;
+                }
+                self.settings.margin_top = next;
+                self.settings.reading_profile = ReadingProfile::Custom;
+                self.apply_reading_settings();
+                true
+            }
+            Action::MarginBottomDown | Action::MarginBottomUp => {
+                let delta = if matches!(action, Action::MarginBottomDown) {
+                    -12.0
+                } else {
+                    12.0
+                };
+                let next = (self.settings.margin_bottom + delta).clamp(24.0, 240.0);
+                if (next - self.settings.margin_bottom).abs() < f32::EPSILON {
+                    return false;
+                }
+                self.settings.margin_bottom = next;
+                self.settings.reading_profile = ReadingProfile::Custom;
+                self.apply_reading_settings();
+                true
+            }
+            Action::ToggleReaderHeader => {
+                self.settings.show_reader_header = !self.settings.show_reader_header;
+                let _ = self.save_settings();
+                true
+            }
+            Action::ToggleReaderFooter => {
+                self.settings.show_reader_footer = !self.settings.show_reader_footer;
+                let _ = self.save_settings();
+                true
+            }
+            Action::ToggleReaderProgress => {
+                self.settings.show_reader_progress = !self.settings.show_reader_progress;
+                let _ = self.save_settings();
+                true
+            }
+            Action::ToggleStatusIndicators => {
+                self.settings.show_status_indicators = !self.settings.show_status_indicators;
+                let _ = self.save_settings();
+                true
+            }
+            Action::ToggleClock => {
+                self.settings.show_clock = !self.settings.show_clock;
+                let _ = self.save_settings();
+                true
+            }
+            Action::ToggleClock24h => {
+                self.settings.clock_24h = !self.settings.clock_24h;
+                let _ = self.save_settings();
+                true
+            }
+            Action::ToggleClockManual => {
+                if self.settings.clock_manual_enabled {
+                    self.settings.clock_manual_enabled = false;
+                } else {
+                    self.ensure_manual_clock();
+                }
+                let _ = self.save_settings();
+                true
+            }
+            Action::ClockHourDown | Action::ClockHourUp => {
+                self.ensure_manual_clock();
+                let hour = self.settings.clock_manual_hour;
+                self.settings.clock_manual_hour = if matches!(action, Action::ClockHourUp) {
+                    (hour + 1) % 24
+                } else {
+                    (hour + 23) % 24
+                };
+                self.settings.clock_manual_epoch = platform::clock::unix_now().unwrap_or(0);
+                let _ = self.save_settings();
+                true
+            }
+            Action::ClockMinuteDown | Action::ClockMinuteUp => {
+                self.ensure_manual_clock();
+                let minute = self.settings.clock_manual_minute;
+                self.settings.clock_manual_minute = if matches!(action, Action::ClockMinuteUp) {
+                    (minute + 1) % 60
+                } else {
+                    (minute + 59) % 60
+                };
+                self.settings.clock_manual_epoch = platform::clock::unix_now().unwrap_or(0);
+                let _ = self.save_settings();
+                true
+            }
+            Action::CycleSleepScreen => {
+                let next = self.settings.sleep_screen.next();
+                self.settings.sleep_screen = next;
+                let _ = self.save_settings();
+                true
+            }
+            Action::ResetSettings => {
+                self.settings_confirm = Some(SettingsConfirm::ResetSettings);
+                self.settings_message = None;
+                true
+            }
+            Action::ClearReadingData => {
+                self.settings_confirm = Some(SettingsConfirm::ClearReadingData);
+                self.settings_message = None;
+                true
+            }
+            Action::ClearCoverCache => {
+                self.clear_cover_cache();
+                true
+            }
+            Action::ConfirmPending => {
+                let Some(confirm) = self.settings_confirm.take() else {
+                    return false;
+                };
+                match confirm {
+                    SettingsConfirm::ResetSettings => self.reset_user_settings(),
+                    SettingsConfirm::ClearReadingData => self.clear_reading_data(),
+                }
+                true
+            }
+            Action::CancelPending => self.settings_confirm.take().is_some(),
             Action::FontDown | Action::FontUp => {
                 let delta = if matches!(action, Action::FontDown) {
                     -2.0

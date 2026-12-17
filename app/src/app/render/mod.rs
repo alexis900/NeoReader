@@ -1,6 +1,9 @@
 use crate::app::prelude::*;
 
 mod bookmarks;
+mod clock_subpage;
+mod data_subpage;
+mod display_subpage;
 mod home;
 mod keyboard;
 mod library;
@@ -21,6 +24,14 @@ impl App {
         if self.sleeping {
             self.hit_targets.clear();
             return self.render_sleep_screen();
+        }
+        let scrollable = self.screen == Screen::Settings
+            || (self.screen == Screen::Library && !self.library_filter_open);
+        if !scrollable {
+            self.scroll_y = 0;
+            self.scroll_max = 0;
+            self.scroll_drag = None;
+            self.suppress_tap = false;
         }
         let mut targets = Vec::new();
         let mut bitmap = match self.screen {
@@ -89,8 +100,11 @@ impl App {
     pub(crate) fn update_refresh_plan(&mut self) {
         let current = self.refresh_signature();
         let previous = self.last_refresh_signature.as_ref();
+        let force_full = std::mem::take(&mut self.force_full_next);
         let force_partial = std::mem::take(&mut self.partial_next);
-        let full = if force_partial && self.settings.refresh_mode != RefreshMode::Full {
+        let full = if force_full {
+            true
+        } else if force_partial && self.settings.refresh_mode != RefreshMode::Full {
             false
         } else {
             match self.settings.refresh_mode {
@@ -116,7 +130,9 @@ impl App {
                                     _ => false,
                                 }
                         });
-                        !page_turn || self.partial_refresh_streak + 1 >= AUTO_FULL_REFRESH_EVERY
+                        let periodic = self.settings.full_refresh_every > 0
+                            && self.partial_refresh_streak + 1 >= self.settings.full_refresh_every;
+                        !page_turn || periodic
                     }
                 }
             }

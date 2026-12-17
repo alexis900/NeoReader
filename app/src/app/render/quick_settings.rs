@@ -222,6 +222,20 @@ impl App {
         };
         let quick_help = self.truncate_text(quick_help, content_w as f32, 22.0, false);
         self.draw_text(&mut bmp, &quick_help, MARGIN, 1228, 22.0, false, 0);
+        let library_rect = Rect {
+            x: MARGIN,
+            y: 1280,
+            w: content_w,
+            h: 100,
+        };
+        self.draw_icon_button(
+            &mut bmp,
+            library_rect,
+            self.t("reader.library"),
+            Icon::Folder,
+            Action::BackLibrary,
+            targets,
+        );
         let bottom_back = Rect {
             x: MARGIN,
             y: 1480,

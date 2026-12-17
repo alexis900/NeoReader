@@ -12,6 +12,7 @@ impl App {
                 self.screen = Screen::Library;
                 self.library_page = 0;
                 self.library_filter_open = false;
+                self.reset_scroll();
                 true
             }
             Action::OpenEntry(index) => {
@@ -19,20 +20,18 @@ impl App {
                 let _ = self.open_entry(index);
                 self.screen != before || self.reader.is_some()
             }
-            Action::LibraryPage(page) => {
-                self.library_page = page;
-                true
-            }
             Action::CycleLibrarySort => {
                 self.settings.library_sort = self.settings.library_sort.next();
                 let _ = self.save_settings();
                 self.library_page = 0;
+                self.reset_scroll();
                 true
             }
             Action::ToggleLibraryView => {
                 self.settings.library_view = self.settings.library_view.next();
                 let _ = self.save_settings();
                 self.library_page = 0;
+                self.reset_scroll();
                 true
             }
             Action::OpenLibraryFilter if self.screen == Screen::Library => {
@@ -40,11 +39,13 @@ impl App {
                 self.keyboard_shift = false;
                 self.keyboard_symbols = false;
                 self.library_page = 0;
+                self.reset_scroll();
                 true
             }
             Action::CloseLibraryFilter if self.library_filter_open => {
                 self.library_filter_open = false;
                 self.library_page = 0;
+                self.reset_scroll();
                 true
             }
             Action::HomeCarouselPrev => {
@@ -67,6 +68,7 @@ impl App {
                 true
             }
             Action::BackLibrary => {
+                self.quick_open = false;
                 self.screen = Screen::Library;
                 true
             }
@@ -74,6 +76,7 @@ impl App {
                 self.entries = scan_library(&self.config.library_dir);
                 self.library_page = 0;
                 self.home_carousel_page = 0;
+                self.reset_scroll();
                 true
             }
             _ => false,

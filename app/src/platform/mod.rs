@@ -1,5 +1,6 @@
 pub mod atomic;
 pub mod autostart;
+pub mod clock;
 pub mod diag;
 pub mod framebuffer;
 pub mod input;

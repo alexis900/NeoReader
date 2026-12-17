@@ -1,9 +1,18 @@
 use crate::app::prelude::*;
 
+const SETTINGS_VIRTUAL_HEIGHT: i32 = 2200;
+const SETTINGS_CONTENT_TOP: i32 = 366;
+const SETTINGS_CONTENT_BOTTOM: i32 = 1464;
+
 impl App {
-    pub(crate) fn render_settings(&self, targets: &mut Vec<HitTarget>) -> Bitmap {
-        let mut bmp = Bitmap::new(PAGE_W as u32, PAGE_H as u32, 255);
+    pub(crate) fn render_settings(&mut self, targets: &mut Vec<HitTarget>) -> Bitmap {
+        let mut bmp = Bitmap::new(PAGE_W as u32, SETTINGS_VIRTUAL_HEIGHT as u32, 255);
         let content_w = PAGE_W - 2 * MARGIN;
+        let content_bottom = match (self.settings_section, self.subpage) {
+            (SettingsSection::System, None) => 1640,
+            (SettingsSection::Reading, Some(SettingsSubpage::Text)) => 1640,
+            _ => SETTINGS_CONTENT_BOTTOM,
+        };
         self.draw_text(
             &mut bmp,
             self.t("settings.title"),
@@ -179,6 +188,8 @@ impl App {
             SettingsSection::Reading => {
                 if self.subpage == Some(SettingsSubpage::Text) {
                     self.render_text_subpage(&mut bmp, targets);
+                } else if self.subpage == Some(SettingsSubpage::Display) {
+                    self.render_display_subpage(&mut bmp, targets);
                 } else {
                     self.draw_section_title(
                         &mut bmp,
@@ -297,24 +308,27 @@ impl App {
                         self.t("settings.eink_section"),
                         1270,
                     );
-                    let refresh_rect = Rect {
+                    let eink_rect = Rect {
                         x: MARGIN,
-                        y: 1288,
+                        y: 1280,
                         w: content_w,
-                        h: 100,
+                        h: 120,
                     };
-                    self.draw_icon_button(
+                    let eink_summary = format!(
+                        "{} · {}",
+                        refresh_mode_label(self.settings.language, self.settings.refresh_mode),
+                        full_refresh_label(
+                            self.settings.language,
+                            self.settings.full_refresh_every,
+                        )
+                    );
+                    self.draw_nav_button(
                         &mut bmp,
-                        refresh_rect,
-                        &self.tf(
-                            "settings.refresh_mode",
-                            &[&refresh_mode_label(
-                                self.settings.language,
-                                self.settings.refresh_mode,
-                            )],
-                        ),
+                        eink_rect,
+                        self.t("settings.eink_subpage"),
+                        &eink_summary,
                         Icon::Refresh,
-                        Action::CycleRefreshMode,
+                        Action::OpenSubpage(SettingsSubpage::Display),
                         targets,
                     );
                     let help = self.truncate_text(
@@ -413,6 +427,10 @@ impl App {
             SettingsSection::System => {
                 if self.subpage == Some(SettingsSubpage::Info) {
                     self.render_info_subpage(&mut bmp, targets);
+                } else if self.subpage == Some(SettingsSubpage::Clock) {
+                    self.render_clock_subpage(&mut bmp, targets);
+                } else if self.subpage == Some(SettingsSubpage::Data) {
+                    self.render_data_subpage(&mut bmp, targets);
                 } else {
                     self.draw_section_title(
                         &mut bmp,
@@ -489,9 +507,24 @@ impl App {
                         Action::OpenSubpage(SettingsSubpage::Info),
                         targets,
                     );
+                    let clock_rect = Rect {
+                        x: MARGIN,
+                        y: 1104,
+                        w: content_w,
+                        h: 128,
+                    };
+                    self.draw_nav_button(
+                        &mut bmp,
+                        clock_rect,
+                        self.t("settings.clock_section"),
+                        self.t("settings.clock_subtitle"),
+                        Icon::Clock,
+                        Action::OpenSubpage(SettingsSubpage::Clock),
+                        targets,
+                    );
                     let language_rect = Rect {
                         x: MARGIN,
-                        y: 1092,
+                        y: 1260,
                         w: content_w,
                         h: 112,
                     };
@@ -507,15 +540,53 @@ impl App {
                         &mut bmp,
                         self.t("settings.language_help"),
                         MARGIN,
-                        1264,
+                        1414,
                         24.0,
                         false,
                         0,
+                    );
+                    let data_rect = Rect {
+                        x: MARGIN,
+                        y: 1460,
+                        w: content_w,
+                        h: 120,
+                    };
+                    self.draw_nav_button(
+                        &mut bmp,
+                        data_rect,
+                        self.t("settings.data_button"),
+                        self.t("settings.data_subtitle"),
+                        Icon::Sliders,
+                        Action::OpenSubpage(SettingsSubpage::Data),
+                        targets,
                     );
                 }
             }
         }
 
+        let scroll_max = (content_bottom - SETTINGS_CONTENT_BOTTOM).max(0);
+        self.scroll_max = scroll_max;
+        self.scroll_y = self.scroll_y.clamp(0, scroll_max);
+        let offset = self.scroll_y;
+        let row_bytes = PAGE_W as usize;
+        let mut view = Bitmap::new(PAGE_W as u32, PAGE_H as u32, 255);
+        for y in 0..SETTINGS_CONTENT_TOP as usize {
+            let src = y * row_bytes;
+            let dst = y * row_bytes;
+            view.pixels[dst..dst + row_bytes].copy_from_slice(&bmp.pixels[src..src + row_bytes]);
+        }
+        let viewport_h = (SETTINGS_CONTENT_BOTTOM - SETTINGS_CONTENT_TOP) as usize;
+        for y in 0..viewport_h {
+            let src = (SETTINGS_CONTENT_TOP as usize + offset as usize + y) * row_bytes;
+            let dst = (SETTINGS_CONTENT_TOP as usize + y) * row_bytes;
+            view.pixels[dst..dst + row_bytes].copy_from_slice(&bmp.pixels[src..src + row_bytes]);
+        }
+        view.fill_rect(MARGIN, SETTINGS_CONTENT_BOTTOM, content_w as u32, 2, 0);
+        for target in targets.iter_mut() {
+            if target.rect.y >= SETTINGS_CONTENT_TOP {
+                target.rect.y -= offset;
+            }
+        }
         let back_rect = Rect {
             x: MARGIN,
             y: 1480,
@@ -523,13 +594,13 @@ impl App {
             h: 96,
         };
         self.draw_icon_button(
-            &mut bmp,
+            &mut view,
             back_rect,
             self.t("common.back"),
             Icon::ChevronLeft,
             Action::BackHome,
             targets,
         );
-        bmp
+        view
     }
 }

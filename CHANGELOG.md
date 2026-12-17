@@ -6,6 +6,39 @@ Todas las versiones notables se documentan aquí. El formato sigue
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-17
+
+### Added
+
+- **Ajustes de pantalla E-Ink:** subapartado propio con modo de refresco,
+  intervalo de refresco completo (`4/8/16/32/Nunca`, antes fijo en 8),
+  visibilidad independiente de cabecera, pie, barra de progreso e indicadores
+  de batería/Wi-Fi, y pantalla de reposo configurable (`Actual`, `Portada` o
+  `Mínima`). Con la cabecera oculta, tocar el centro abre Ajustes rápidos, que
+  incluye acceso directo a Biblioteca.
+- **Márgenes independientes:** margen lateral, superior e inferior con
+  controles propios en Lectura → Texto; los perfiles Compacto/Normal/Grande
+  restablecen también los márgenes verticales.
+- **Datos y restablecimiento:** subapartado en Sistema para restablecer los
+  ajustes de lectura/pantalla (conserva idioma, SSH y autoarranque), borrar
+  progreso, marcadores, subrayados/notas y último libro con confirmación, y
+  vaciar la caché de portadas.
+- **Validación de ajustes:** valores no finitos (`NaN`/`inf`) se ignoran al
+  cargar `settings.tsv`, evitando impedir el arranque.
+- **Scroll vertical en la app:** Biblioteca en lista/rejilla con desplazamiento
+  continuo por arrastre (sin paginación) y Ajustes con zona de contenido
+  desplazable; cabecera, pestañas y pie Volver permanecen fijos, como un div
+  con scroll interno. Sistema y Texto recuperan espaciado amplio y se elimina
+  el solapamiento de etiquetas. Umbral de arrastre, supresión del toque de
+  liberación tras desplazarse y límite `scroll_max`; durante el arrastre se
+  fuerza refresco completo GC16 para evitar estelas de tinta electrónica.
+- **Reloj y hora manual:** **Mostrar reloj** (`show_clock`) y **Formato 24 h /
+  12 h** (`clock_24h`) en **Lectura → Pantalla E-Ink**; **Sistema → Reloj**
+  permite activar la **hora manual** y ajustar directamente hora y minutos
+  (`clock_manual_*`), que se guarda y avanza desde ese momento; desactivada usa
+  la hora local del sistema Kindle. El lector mantiene su barra compacta sin
+  reloj.
+
 ## [0.13.0] - 2026-12-17
 
 ### Security
@@ -66,6 +99,20 @@ Todas las versiones notables se documentan aquí. El formato sigue
   documentos históricos obsoletos de integración, arquitectura de KOReader,
   reutilización de UI, diseño inicial, riesgos, entorno auditado, ADR 0001 y
   auditoría técnica antigua.
+
+### Verified (0.14.0)
+
+- `cargo fmt --all --check`, `cargo clippy --workspace --all-targets
+  --all-features -- -D warnings`: OK.
+- `cargo test --workspace`: **97 tests OK** (61 app + 30 motor + 6 integración).
+- Build ARMv7 release: `neoreader` SHA-256
+  `0f0313a74d554d569e80f02277eeaaedf375b1c0ee7b417fca941c1dfb16c400` y
+  `neoreader-engine` SHA-256
+  `ce059aff0060fb03f709c81be24dc9f20feafd839488af780ee00234772c173f`.
+- Desplegado en Kindle real (`10.0.1.36:2222`): `neoreader 0.14.0`, app
+  PID `10106`, Dropbear PID `10124`, acceso por clave verificado,
+  `framebuffer 1236x1648`, input `/dev/input/event1`; watchdog sin fallback.
+  Scroll por swipe con refresco completo GC16 al soltar: sin estelas.
 
 ### Verified (0.13.0)
 

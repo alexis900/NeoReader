@@ -12,6 +12,12 @@ impl App {
             config.layout.margin_left = settings.margin;
             config.layout.margin_right = settings.margin;
         }
+        if (config.layout.margin_top - defaults.margin_top).abs() < f32::EPSILON {
+            config.layout.margin_top = settings.margin_top;
+        }
+        if (config.layout.margin_bottom - defaults.margin_bottom).abs() < f32::EPSILON {
+            config.layout.margin_bottom = settings.margin_bottom;
+        }
         if (config.layout.line_height - defaults.line_height).abs() < f32::EPSILON {
             config.layout.line_height = settings.line_height;
         }
@@ -59,6 +65,8 @@ impl App {
             settings,
             settings_section: SettingsSection::General,
             subpage: None,
+            settings_confirm: None,
+            settings_message: None,
             wifi_status,
             wifi_change: None,
             wifi_networks: Vec::new(),
@@ -91,6 +99,10 @@ impl App {
             note_edit_index: None,
             note_buffer: String::new(),
             quick_open: false,
+            scroll_y: 0,
+            scroll_max: 0,
+            scroll_drag: None,
+            suppress_tap: false,
             keyboard_shift: false,
             keyboard_symbols: false,
             exit_requested: false,
@@ -102,8 +114,16 @@ impl App {
             last_refresh_full: true,
             partial_refresh_streak: 0,
             partial_next: false,
+            force_full_next: false,
             message: None,
         })
+    }
+
+    pub(crate) fn reset_scroll(&mut self) {
+        self.scroll_y = 0;
+        self.scroll_max = 0;
+        self.scroll_drag = None;
+        self.suppress_tap = false;
     }
 
     pub fn screen(&self) -> Screen {
@@ -506,7 +526,9 @@ impl App {
     }
 
     pub(crate) fn apply_reading_profile(&mut self, profile: ReadingProfile) -> bool {
-        let Some((size, margin, line_height, paragraph_gap)) = profile.preset() else {
+        let Some((size, margin, line_height, paragraph_gap, margin_top, margin_bottom)) =
+            profile.preset()
+        else {
             return false;
         };
         if self.settings.reading_profile == profile
@@ -514,6 +536,8 @@ impl App {
             && (self.settings.margin - margin).abs() < f32::EPSILON
             && (self.settings.line_height - line_height).abs() < f32::EPSILON
             && (self.settings.paragraph_gap - paragraph_gap).abs() < f32::EPSILON
+            && (self.settings.margin_top - margin_top).abs() < f32::EPSILON
+            && (self.settings.margin_bottom - margin_bottom).abs() < f32::EPSILON
         {
             return false;
         }
@@ -522,6 +546,8 @@ impl App {
         self.settings.margin = margin;
         self.settings.line_height = line_height;
         self.settings.paragraph_gap = paragraph_gap;
+        self.settings.margin_top = margin_top;
+        self.settings.margin_bottom = margin_bottom;
         self.apply_reading_settings();
         true
     }
@@ -530,6 +556,8 @@ impl App {
         self.config.layout.body_size = self.settings.font_size;
         self.config.layout.margin_left = self.settings.margin;
         self.config.layout.margin_right = self.settings.margin;
+        self.config.layout.margin_top = self.settings.margin_top;
+        self.config.layout.margin_bottom = self.settings.margin_bottom;
         self.config.layout.line_height = self.settings.line_height;
         self.config.layout.paragraph_gap = self.settings.paragraph_gap;
         self.config.layout.font_family = self.settings.font_family;

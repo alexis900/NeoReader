@@ -273,13 +273,6 @@ impl App {
         indices
     }
 
-    pub(crate) fn library_per_page(&self) -> usize {
-        match self.settings.library_view {
-            LibraryView::List => LIBRARY_PER_PAGE,
-            LibraryView::Grid => LIBRARY_GRID_PER_PAGE,
-        }
-    }
-
     pub(crate) fn draw_image_fit(&self, bitmap: &mut Bitmap, image: &ImageData, target: Rect) {
         if image.width == 0
             || image.height == 0
@@ -432,7 +425,7 @@ impl App {
     pub(crate) fn save_settings(&self) -> std::io::Result<()> {
         fs::create_dir_all(&self.config.data_dir)?;
         let out = format!(
-            "autostart\t{}\nnight_mode\t{}\nssh_mode\t{}\nssh_server\t{}\nsleep_timeout\t{}\ntouch_zones\t{}\nlanguage\t{}\nfont_size\t{:.1}\nmargin\t{:.1}\nline_height\t{:.2}\nkeyboard_layout\t{}\nrefresh_mode\t{}\nreading_profile\t{}\nfont_family\t{}\njustify_text\t{}\nparagraph_indent\t{:.1}\nparagraph_gap\t{:.2}\nlibrary_sort\t{}\nlibrary_view\t{}\n",
+            "autostart\t{}\nnight_mode\t{}\nssh_mode\t{}\nssh_server\t{}\nsleep_timeout\t{}\ntouch_zones\t{}\nlanguage\t{}\nfont_size\t{:.1}\nmargin\t{:.1}\nmargin_top\t{:.1}\nmargin_bottom\t{:.1}\nline_height\t{:.2}\nkeyboard_layout\t{}\nrefresh_mode\t{}\nfull_refresh_every\t{}\nreading_profile\t{}\nfont_family\t{}\njustify_text\t{}\nparagraph_indent\t{:.1}\nparagraph_gap\t{:.2}\nlibrary_sort\t{}\nlibrary_view\t{}\nshow_reader_header\t{}\nshow_reader_footer\t{}\nshow_reader_progress\t{}\nshow_status_indicators\t{}\nshow_clock\t{}\nclock_24h\t{}\nclock_manual_enabled\t{}\nclock_manual_hour\t{}\nclock_manual_minute\t{}\nclock_manual_epoch\t{}\nsleep_screen\t{}\n",
             bool_flag(self.settings.autostart),
             bool_flag(self.settings.night_mode),
             self.settings.ssh_mode.code(),
@@ -446,16 +439,30 @@ impl App {
             self.settings.language.code(),
             self.settings.font_size,
             self.settings.margin,
+            self.settings.margin_top,
+            self.settings.margin_bottom,
             self.settings.line_height,
             self.settings.keyboard_layout.code(),
             self.settings.refresh_mode.code(),
+            self.settings.full_refresh_every,
             self.settings.reading_profile.code(),
             font_family_code(self.settings.font_family),
             bool_flag(self.settings.justify_text),
             self.settings.paragraph_indent,
             self.settings.paragraph_gap,
             self.settings.library_sort.code(),
-            self.settings.library_view.code()
+            self.settings.library_view.code(),
+            bool_flag(self.settings.show_reader_header),
+            bool_flag(self.settings.show_reader_footer),
+            bool_flag(self.settings.show_reader_progress),
+            bool_flag(self.settings.show_status_indicators),
+            bool_flag(self.settings.show_clock),
+            bool_flag(self.settings.clock_24h),
+            bool_flag(self.settings.clock_manual_enabled),
+            self.settings.clock_manual_hour,
+            self.settings.clock_manual_minute,
+            self.settings.clock_manual_epoch,
+            self.settings.sleep_screen.code()
         );
         platform::atomic::write_atomic(&self.config.data_dir.join("settings.tsv"), out.as_bytes())
     }

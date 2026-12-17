@@ -1,8 +1,8 @@
-# NeoReader autónomo 0.13.0
+# NeoReader autónomo 0.14.0
 
-`neoreader-app` v0.13.0 es la aplicación autónoma de NeoReader para
+`neoreader-app` v0.14.0 es la aplicación autónoma de NeoReader para
 Kindle: no carga Lua, no usa módulos de KOReader, no lee sus ajustes ni
-escribe en sus directorios. Usa el motor Rust `neoreader-engine 0.13.0` y pinta
+escribe en sus directorios. Usa el motor Rust `neoreader-engine 0.14.0` y pinta
 su propia interfaz directamente en el framebuffer.
 
 ## Estructura
@@ -46,7 +46,7 @@ app/
 
 ## Capturas
 
-Capturas E-Ink de ejemplo (1236 × 1648, NeoReader 0.13.0) versionadas en
+Capturas E-Ink de ejemplo (1236 × 1648, NeoReader 0.14.0) versionadas en
 `docs/screenshots/`: Home, Biblioteca, Lector, Ajustes rápidos, Redes Wi-Fi y
 Modo avión. El logo del proyecto está en `docs/assets/logo.svg` y
 `docs/assets/logo.png`.
@@ -106,10 +106,12 @@ Modo avión. El logo del proyecto está en `docs/assets/logo.svg` y
     lectura, tamaño de letra (`A−`/valor/`A+`), Wi-Fi, SSH, **Suspender
     ahora** y Volver. Los cambios se aplican al momento y se persisten en
     `settings.tsv`.
-  - **Entrada táctil con arrastre:** `EvdevInput` emite `TouchEvent::Move` y
-    `TouchEvent::Tap` conservando el estado del toque entre llamadas;
-    `App::drag(x, y)` actualiza solo el slider activo y el refresco parcial se
-    usa durante el arrastre en modo Automático.
+  - **Entrada táctil con arrastre y scroll:** `EvdevInput` emite
+    `TouchEvent::Move` y `TouchEvent::Tap` conservando el estado entre
+    llamadas; `App::drag(x, y)` actualiza el slider activo, la selección de
+    texto o el scroll vertical de Biblioteca (lista/rejilla) y Ajustes, con
+    umbral de movimiento y supresión del toque tras arrastrar. El refresco
+    parcial se usa durante el arrastre en modo Automático.
   - Zonas táctiles configurables y batería visible.
 - **Ajustes:** navegación vertical en rejilla 2×2 con tipografía y controles
   más grandes y las cajas delineadas clásicas; cuatro apartados principales con
@@ -118,12 +120,19 @@ Modo avión. El logo del proyecto está en `docs/assets/logo.svg` y
     reescanear), Autoarranque NeoReader, Salir al sistema Kindle, Reposo
     automático y Suspender ahora.
   - **Lectura:** Tema Neo B/N, Modo noche, Luz frontal (slider táctil),
-    Zonas táctiles,
-    **Pantalla E-Ink** con **Refresco: Automático / Completo / Parcial**
-    (`refresh_mode` en `settings.tsv`) y **Texto** con perfiles de lectura
-    (**Compacto / Normal / Grande**), familia **Sans / Serif / Mono**,
-    tamaño, márgenes, interlineado, **Justificar texto**, **Sangría**
-    (0/1/2 em) y **Espacio entre párrafos** (0.0/0.5/1.0/1.5 em).
+    Zonas táctiles y subapartados:
+    - **Pantalla E-Ink:** **Refresco: Automático / Completo / Parcial**
+      (`refresh_mode`), **Refresco completo cada 4/8/16/32 páginas o Nunca**
+      (`full_refresh_every`), cabecera, pie, barra de progreso e indicadores
+      de batería/Wi-Fi activables por separado (`show_reader_header`,
+      `show_reader_footer`, `show_reader_progress`, `show_status_indicators`)
+      **Mostrar reloj** (`show_clock`), **Formato 24 h / 12 h** (`clock_24h`) y
+      **Pantalla de reposo: Actual / Portada / Mínima** (`sleep_screen`).
+      Con la cabecera oculta, tocar el centro del lector abre Ajustes rápidos.
+    - **Texto:** perfiles (**Compacto / Normal / Grande**), familia
+      **Sans / Serif / Mono**, tamaño, margen lateral, margen superior, margen
+      inferior, interlineado, **Justificar texto**, **Sangría** (0/1/2 em) y
+      **Espacio entre párrafos** (0.0/0.5/1.0/1.5 em).
   - **Red:** subapartados **Wi-Fi** (estado, SSID/IP, activar/desactivar,
     actualizar y **Redes Wi-Fi**), **SSH** (tres modos explícitos: Desactivado
     por defecto, Clave pública y Sin contraseña con advertencia) y la opción
@@ -146,11 +155,18 @@ Modo avión. El logo del proyecto está en `docs/assets/logo.svg` y
       Guardada` con su botón Olvidar. La contraseña no se guarda en
       `settings.tsv`.
   - **Sistema:** diagnóstico en vivo (batería, uptime, memoria), **Información**
-    como subapartado (Dispositivo, Pantalla, Motor, Tema y créditos) y selector
-    de **Idioma: Español / English**.
+    como subapartado (Dispositivo, Pantalla, Motor, Tema y créditos),
+    **Reloj** (hora manual directa hora/minutos que se guarda y avanza, o la
+    hora local del sistema si está desactivada; sin desfase), selector de
+    **Idioma: Español / English** y subapartado **Datos y restablecimiento**
+    con confirmación para restablecer ajustes de lectura/pantalla (conserva
+    idioma, SSH y autoarranque), borrar progreso/marcadores/notas/último libro
+    y vaciar la caché de portadas.
 
   Autoarranque, Modo noche, `ssh_mode`, tiempo de reposo, zonas táctiles,
-  refresco E-Ink, idioma y ajustes de texto (perfil, familia, tamaño, márgenes,
+  refresco E-Ink (`refresh_mode`, `full_refresh_every`), visibilidad de
+  cabecera/pie/progreso/indicadores, pantalla de reposo, idioma y ajustes de
+  texto (perfil, familia, tamaño, márgenes lateral/superior/inferior,
   interlineado, justificación, sangría y espacio entre párrafos) se guardan en
   `settings.tsv` mediante escritura atómica; el modo noche invierte toda la
   interfaz y el lector, el servidor SSH se arranca o detiene al momento desde

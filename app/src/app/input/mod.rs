@@ -9,6 +9,21 @@ mod wifi;
 
 impl App {
     pub fn tap(&mut self, x: i32, y: i32) -> bool {
+        if self.suppress_tap {
+            self.suppress_tap = false;
+            let drag = self.scroll_drag.take();
+            if let Some(drag) = drag {
+                let target = (drag.start_offset - (y - drag.start_y)).clamp(0, self.scroll_max);
+                if target != self.scroll_y {
+                    self.scroll_y = target;
+                    self.force_full_next = true;
+                    self.partial_next = false;
+                    return true;
+                }
+            }
+            return false;
+        }
+        self.scroll_drag = None;
         if self.highlight_mode && self.reader.is_some() {
             if let Some(range) = self.current_selection_range() {
                 self.selection_drag = None;
@@ -40,7 +55,6 @@ impl App {
             Action::OpenPath(..)
             | Action::OpenLibrary
             | Action::OpenEntry(..)
-            | Action::LibraryPage(..)
             | Action::CycleLibrarySort
             | Action::ToggleLibraryView
             | Action::OpenLibraryFilter
@@ -70,6 +84,10 @@ impl App {
             | Action::FontUp
             | Action::MarginDown
             | Action::MarginUp
+            | Action::MarginTopDown
+            | Action::MarginTopUp
+            | Action::MarginBottomDown
+            | Action::MarginBottomUp
             | Action::LineHeightDown
             | Action::LineHeightUp
             | Action::SelectReadingProfile(..)
@@ -77,6 +95,24 @@ impl App {
             | Action::ToggleJustifyText
             | Action::CycleParagraphIndent
             | Action::CycleParagraphGap
+            | Action::CycleFullRefreshEvery
+            | Action::ToggleReaderHeader
+            | Action::ToggleReaderFooter
+            | Action::ToggleReaderProgress
+            | Action::ToggleStatusIndicators
+            | Action::ToggleClock
+            | Action::ToggleClock24h
+            | Action::ToggleClockManual
+            | Action::ClockHourDown
+            | Action::ClockHourUp
+            | Action::ClockMinuteDown
+            | Action::ClockMinuteUp
+            | Action::CycleSleepScreen
+            | Action::ResetSettings
+            | Action::ClearReadingData
+            | Action::ClearCoverCache
+            | Action::ConfirmPending
+            | Action::CancelPending
             | Action::ExitToKindle => self.tap_settings(action),
             Action::ToggleWifi
             | Action::ToggleAirplaneMode
@@ -139,26 +175,40 @@ impl App {
         if is_slider {
             return self.tap(x, y);
         }
-        if !self.highlight_mode {
+        if self.highlight_mode {
+            let Some((block_index, cursor)) = self.text_cursor_at(x, y) else {
+                return false;
+            };
+            if let Some(drag) = self.selection_drag.as_mut() {
+                if drag.block_index != block_index || drag.focus == cursor {
+                    return false;
+                }
+                drag.focus = cursor;
+            } else {
+                self.selection_drag = Some(SelectionDrag {
+                    block_index,
+                    anchor: cursor,
+                    focus: cursor,
+                });
+            }
+            self.selection_preview = self.current_selection_range();
+            self.partial_next = true;
+            return true;
+        }
+        if self.scroll_max <= 0 {
             return false;
         }
-        let Some((block_index, cursor)) = self.text_cursor_at(x, y) else {
+        let Some(drag) = self.scroll_drag else {
+            self.scroll_drag = Some(ScrollDrag {
+                start_y: y,
+                start_offset: self.scroll_y,
+            });
             return false;
         };
-        if let Some(drag) = self.selection_drag.as_mut() {
-            if drag.block_index != block_index || drag.focus == cursor {
-                return false;
-            }
-            drag.focus = cursor;
-        } else {
-            self.selection_drag = Some(SelectionDrag {
-                block_index,
-                anchor: cursor,
-                focus: cursor,
-            });
+        if (y - drag.start_y).abs() < 16 {
+            return false;
         }
-        self.selection_preview = self.current_selection_range();
-        self.partial_next = true;
-        true
+        self.suppress_tap = true;
+        false
     }
 }

@@ -42,10 +42,53 @@ pub enum SettingsSubpage {
     Library,
     Info,
     Text,
+    Display,
+    Clock,
+    Data,
     Wifi,
     WifiNetworks,
     WifiPassword,
     Ssh,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SettingsConfirm {
+    ResetSettings,
+    ClearReadingData,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SleepScreen {
+    #[default]
+    Current,
+    Cover,
+    Minimal,
+}
+
+impl SleepScreen {
+    pub(crate) fn code(self) -> &'static str {
+        match self {
+            SleepScreen::Current => "current",
+            SleepScreen::Cover => "cover",
+            SleepScreen::Minimal => "minimal",
+        }
+    }
+
+    pub(crate) fn from_code(code: &str) -> Self {
+        match code.trim().to_ascii_lowercase().as_str() {
+            "cover" => SleepScreen::Cover,
+            "minimal" => SleepScreen::Minimal,
+            _ => SleepScreen::Current,
+        }
+    }
+
+    pub(crate) fn next(self) -> Self {
+        match self {
+            SleepScreen::Current => SleepScreen::Cover,
+            SleepScreen::Cover => SleepScreen::Minimal,
+            SleepScreen::Minimal => SleepScreen::Current,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -134,11 +177,11 @@ impl ReadingProfile {
         }
     }
 
-    pub(crate) fn preset(self) -> Option<(f32, f32, f32, f32)> {
+    pub(crate) fn preset(self) -> Option<(f32, f32, f32, f32, f32, f32)> {
         match self {
-            ReadingProfile::Compact => Some((32.0, 48.0, 1.30, 0.35)),
-            ReadingProfile::Normal => Some((38.0, 72.0, 1.45, 0.50)),
-            ReadingProfile::Large => Some((46.0, 84.0, 1.60, 0.65)),
+            ReadingProfile::Compact => Some((32.0, 48.0, 1.30, 0.35, 64.0, 64.0)),
+            ReadingProfile::Normal => Some((38.0, 72.0, 1.45, 0.50, 88.0, 96.0)),
+            ReadingProfile::Large => Some((46.0, 84.0, 1.60, 0.65, 104.0, 112.0)),
             ReadingProfile::Custom => None,
         }
     }
@@ -276,9 +319,12 @@ pub struct AppSettings {
     pub language: Language,
     pub font_size: f32,
     pub margin: f32,
+    pub margin_top: f32,
+    pub margin_bottom: f32,
     pub line_height: f32,
     pub keyboard_layout: KeyboardLayout,
     pub refresh_mode: RefreshMode,
+    pub full_refresh_every: u32,
     pub reading_profile: ReadingProfile,
     pub font_family: FontFamily,
     pub justify_text: bool,
@@ -286,6 +332,17 @@ pub struct AppSettings {
     pub paragraph_gap: f32,
     pub library_sort: LibrarySort,
     pub library_view: LibraryView,
+    pub show_reader_header: bool,
+    pub show_reader_footer: bool,
+    pub show_reader_progress: bool,
+    pub show_status_indicators: bool,
+    pub show_clock: bool,
+    pub clock_24h: bool,
+    pub clock_manual_enabled: bool,
+    pub clock_manual_hour: u8,
+    pub clock_manual_minute: u8,
+    pub clock_manual_epoch: i64,
+    pub sleep_screen: SleepScreen,
 }
 
 impl Default for AppSettings {
@@ -299,9 +356,12 @@ impl Default for AppSettings {
             language: Language::Es,
             font_size: 38.0,
             margin: 72.0,
+            margin_top: 88.0,
+            margin_bottom: 96.0,
             line_height: 1.45,
             keyboard_layout: KeyboardLayout::Es,
             refresh_mode: RefreshMode::Auto,
+            full_refresh_every: 8,
             reading_profile: ReadingProfile::Normal,
             font_family: FontFamily::Sans,
             justify_text: false,
@@ -309,6 +369,17 @@ impl Default for AppSettings {
             paragraph_gap: 0.5,
             library_sort: LibrarySort::Title,
             library_view: LibraryView::List,
+            show_reader_header: true,
+            show_reader_footer: true,
+            show_reader_progress: true,
+            show_status_indicators: true,
+            show_clock: true,
+            clock_24h: true,
+            clock_manual_enabled: false,
+            clock_manual_hour: 0,
+            clock_manual_minute: 0,
+            clock_manual_epoch: 0,
+            sleep_screen: SleepScreen::Current,
         }
     }
 }
@@ -341,7 +412,6 @@ pub(crate) enum Action {
     OpenPath(PathBuf),
     OpenLibrary,
     OpenEntry(usize),
-    LibraryPage(usize),
     CycleLibrarySort,
     ToggleLibraryView,
     OpenLibraryFilter,
@@ -420,6 +490,10 @@ pub(crate) enum Action {
     FontUp,
     MarginDown,
     MarginUp,
+    MarginTopDown,
+    MarginTopUp,
+    MarginBottomDown,
+    MarginBottomUp,
     LineHeightDown,
     LineHeightUp,
     SelectReadingProfile(ReadingProfile),
@@ -427,6 +501,24 @@ pub(crate) enum Action {
     ToggleJustifyText,
     CycleParagraphIndent,
     CycleParagraphGap,
+    CycleFullRefreshEvery,
+    ToggleReaderHeader,
+    ToggleReaderFooter,
+    ToggleReaderProgress,
+    ToggleStatusIndicators,
+    ToggleClock,
+    ToggleClock24h,
+    ToggleClockManual,
+    ClockHourDown,
+    ClockHourUp,
+    ClockMinuteDown,
+    ClockMinuteUp,
+    CycleSleepScreen,
+    ResetSettings,
+    ClearReadingData,
+    ClearCoverCache,
+    ConfirmPending,
+    CancelPending,
     ExitToKindle,
     PrevPage,
     NextPage,
@@ -465,6 +557,12 @@ pub struct TextHighlight {
     pub char_start: usize,
     pub char_end: usize,
     pub note: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ScrollDrag {
+    pub(crate) start_y: i32,
+    pub(crate) start_offset: i32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

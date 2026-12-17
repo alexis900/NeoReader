@@ -39,6 +39,8 @@ impl App {
         self.draw_status_indicators(&mut bmp, PAGE_W - MARGIN - 240, 56);
 
         if self.entries.is_empty() {
+            self.scroll_max = 0;
+            self.scroll_y = 0;
             self.draw_text(
                 &mut bmp,
                 self.t("library.empty_title"),
@@ -119,6 +121,8 @@ impl App {
 
         let visible = self.library_visible_indices();
         if visible.is_empty() {
+            self.scroll_max = 0;
+            self.scroll_y = 0;
             self.draw_text(
                 &mut bmp,
                 self.t("library.filter_empty"),
@@ -130,24 +134,43 @@ impl App {
             );
             return bmp;
         }
-        let per_page = self.library_per_page();
-        let total_pages = visible.len().div_ceil(per_page).max(1);
-        let page = self.library_page.min(total_pages - 1);
-        let start = page * per_page;
-        let end = (start + per_page).min(visible.len());
+        let view_top = 286;
+        let view_bottom = PAGE_H - 64;
+        let view_h = view_bottom - view_top;
+        let row_h = match self.settings.library_view {
+            LibraryView::List => 224,
+            LibraryView::Grid => 352,
+        };
+        let rows = match self.settings.library_view {
+            LibraryView::List => visible.len(),
+            LibraryView::Grid => visible.len().div_ceil(3),
+        };
+        let total_h = rows as i32 * row_h;
+        let scroll_max = (total_h - view_h).max(0);
+        self.scroll_max = scroll_max;
+        self.scroll_y = self.scroll_y.clamp(0, scroll_max);
+        let scroll = self.scroll_y;
+        let mut list_bmp = Bitmap::new(PAGE_W as u32, view_h as u32, 255);
+        let first_row = (scroll / row_h).max(0) as usize;
+        let last_row = ((((scroll + view_h - 1) / row_h).max(0) as usize) + 1).min(rows);
+        let gap_x = 14;
+        let card_w = (content_w - 2 * gap_x) / 3;
+        let card_h = 340;
 
-        match self.settings.library_view {
-            LibraryView::List => {
-                for (row, index) in (start..end).enumerate() {
+        for row_idx in first_row..last_row {
+            let row_local_y = row_idx as i32 * row_h - scroll;
+            match self.settings.library_view {
+                LibraryView::List => {
+                    let index = visible[row_idx];
                     let entry = self.entries[index].clone();
                     let cover = self.cover_for(&entry.path);
                     let rect = Rect {
                         x: MARGIN,
-                        y: 286 + row as i32 * 224,
+                        y: row_local_y,
                         w: content_w,
                         h: 208,
                     };
-                    self.draw_frame(&mut bmp, rect, 2, 0);
+                    self.draw_frame(&mut list_bmp, rect, 2, 0);
                     let thumb = Rect {
                         x: rect.x + 18,
                         y: rect.y + 16,
@@ -155,23 +178,22 @@ impl App {
                         h: 176,
                     };
                     self.draw_cover_art(
-                        &mut bmp,
+                        &mut list_bmp,
                         thumb,
                         &entry.title,
                         &entry.format,
                         cover.as_deref(),
                     );
-
                     let text_x = rect.x + 190;
                     let text_width = (content_w - 190 - 84) as f32;
                     let title = self.truncate_text(&entry.title, text_width, 34.0, true);
-                    self.draw_text(&mut bmp, &title, text_x, rect.y + 66, 34.0, true, 0);
+                    self.draw_text(&mut list_bmp, &title, text_x, rect.y + 66, 34.0, true, 0);
                     let author = entry
                         .author
                         .clone()
                         .unwrap_or_else(|| self.t("library.no_author").to_string());
                     let author = self.truncate_text(&author, text_width, 24.0, false);
-                    self.draw_text(&mut bmp, &author, text_x, rect.y + 112, 24.0, false, 0);
+                    self.draw_text(&mut list_bmp, &author, text_x, rect.y + 112, 24.0, false, 0);
                     let meta = match self.progress_for(&entry.path) {
                         Some(record) => self.tf(
                             "library.meta_opened",
@@ -185,118 +207,136 @@ impl App {
                         None => self.tf("library.meta_unopened", &[&entry.format]),
                     };
                     let meta = self.truncate_text(&meta, text_width, 24.0, false);
-                    self.draw_text(&mut bmp, &meta, text_x, rect.y + 158, 24.0, false, 0);
+                    self.draw_text(&mut list_bmp, &meta, text_x, rect.y + 158, 24.0, false, 0);
                     icons::draw(
-                        &mut bmp,
+                        &mut list_bmp,
                         Icon::ChevronRight,
                         rect.x + rect.w - 62,
                         rect.y + (rect.h - 36) / 2,
                         36,
                         0,
                     );
-                    targets.push(HitTarget {
-                        rect,
-                        action: Action::OpenEntry(index),
-                    });
+                    let top = rect.y.max(0);
+                    let bottom = (rect.y + rect.h).min(view_h);
+                    if bottom > top {
+                        targets.push(HitTarget {
+                            rect: Rect {
+                                x: rect.x,
+                                y: view_top + top,
+                                w: rect.w,
+                                h: bottom - top,
+                            },
+                            action: Action::OpenEntry(index),
+                        });
+                    }
                 }
-            }
-            LibraryView::Grid => {
-                let gap_x = 14;
-                let gap_y = 12;
-                let card_w = (content_w - 2 * gap_x) / 3;
-                let card_h = 340;
-                for (offset, index) in (start..end).enumerate() {
-                    let entry = self.entries[index].clone();
-                    let cover = self.cover_for(&entry.path);
-                    let col = (offset % 3) as i32;
-                    let row = (offset / 3) as i32;
-                    let rect = Rect {
-                        x: MARGIN + col * (card_w + gap_x),
-                        y: 286 + row * (card_h + gap_y),
-                        w: card_w,
-                        h: card_h,
-                    };
-                    self.draw_frame(&mut bmp, rect, 2, 0);
-                    let cover_rect = Rect {
-                        x: rect.x + (card_w - 190) / 2,
-                        y: rect.y + 14,
-                        w: 190,
-                        h: 230,
-                    };
-                    self.draw_cover_art(
-                        &mut bmp,
-                        cover_rect,
-                        &entry.title,
-                        &entry.format,
-                        cover.as_deref(),
-                    );
-                    let text_w = (card_w - 28) as f32;
-                    let title = self.truncate_text(&entry.title, text_w, 23.0, true);
-                    self.draw_text(&mut bmp, &title, rect.x + 14, rect.y + 274, 23.0, true, 0);
-                    let author = entry
-                        .author
-                        .clone()
-                        .unwrap_or_else(|| self.t("library.no_author").to_string());
-                    let author = self.truncate_text(&author, text_w, 20.0, false);
-                    self.draw_text(&mut bmp, &author, rect.x + 14, rect.y + 302, 20.0, false, 0);
-                    let meta = match self.progress_for(&entry.path) {
-                        Some(record) => self.tf(
-                            "home.carousel_meta_progress",
-                            &[
-                                &entry.format,
-                                &percent(record.page, record.total_pages).to_string(),
-                            ],
-                        ),
-                        None => self.tf("library.meta_unopened", &[&entry.format]),
-                    };
-                    let meta = self.truncate_text(&meta, text_w, 18.0, false);
-                    self.draw_text(&mut bmp, &meta, rect.x + 14, rect.y + 328, 18.0, false, 0);
-                    targets.push(HitTarget {
-                        rect,
-                        action: Action::OpenEntry(index),
-                    });
+                LibraryView::Grid => {
+                    for col in 0..3 {
+                        let index = match visible.get(row_idx * 3 + col) {
+                            Some(index) => *index,
+                            None => break,
+                        };
+                        let entry = self.entries[index].clone();
+                        let cover = self.cover_for(&entry.path);
+                        let rect = Rect {
+                            x: MARGIN + col as i32 * (card_w + gap_x),
+                            y: row_local_y,
+                            w: card_w,
+                            h: card_h,
+                        };
+                        self.draw_frame(&mut list_bmp, rect, 2, 0);
+                        let cover_rect = Rect {
+                            x: rect.x + (card_w - 190) / 2,
+                            y: rect.y + 14,
+                            w: 190,
+                            h: 230,
+                        };
+                        self.draw_cover_art(
+                            &mut list_bmp,
+                            cover_rect,
+                            &entry.title,
+                            &entry.format,
+                            cover.as_deref(),
+                        );
+                        let text_w = (card_w - 28) as f32;
+                        let title = self.truncate_text(&entry.title, text_w, 23.0, true);
+                        self.draw_text(
+                            &mut list_bmp,
+                            &title,
+                            rect.x + 14,
+                            rect.y + 274,
+                            23.0,
+                            true,
+                            0,
+                        );
+                        let author = entry
+                            .author
+                            .clone()
+                            .unwrap_or_else(|| self.t("library.no_author").to_string());
+                        let author = self.truncate_text(&author, text_w, 20.0, false);
+                        self.draw_text(
+                            &mut list_bmp,
+                            &author,
+                            rect.x + 14,
+                            rect.y + 302,
+                            20.0,
+                            false,
+                            0,
+                        );
+                        let meta = match self.progress_for(&entry.path) {
+                            Some(record) => self.tf(
+                                "home.carousel_meta_progress",
+                                &[
+                                    &entry.format,
+                                    &percent(record.page, record.total_pages).to_string(),
+                                ],
+                            ),
+                            None => self.tf("library.meta_unopened", &[&entry.format]),
+                        };
+                        let meta = self.truncate_text(&meta, text_w, 18.0, false);
+                        self.draw_text(
+                            &mut list_bmp,
+                            &meta,
+                            rect.x + 14,
+                            rect.y + 328,
+                            18.0,
+                            false,
+                            0,
+                        );
+                        let top = rect.y.max(0);
+                        let bottom = (rect.y + rect.h).min(view_h);
+                        if bottom > top {
+                            targets.push(HitTarget {
+                                rect: Rect {
+                                    x: rect.x,
+                                    y: view_top + top,
+                                    w: rect.w,
+                                    h: bottom - top,
+                                },
+                                action: Action::OpenEntry(index),
+                            });
+                        }
+                    }
                 }
             }
         }
-
-        if total_pages > 1 {
-            let y = PAGE_H - 190;
-            let prev_rect = Rect {
-                x: MARGIN,
-                y,
-                w: 250,
-                h: 64,
-            };
-            let next_rect = Rect {
-                x: PAGE_W - MARGIN - 250,
-                y,
-                w: 250,
-                h: 64,
-            };
-            if page > 0 {
-                self.draw_button(
-                    &mut bmp,
-                    prev_rect,
-                    self.t("library.previous"),
-                    Action::LibraryPage(page - 1),
-                    targets,
-                );
-            }
-            if page + 1 < total_pages {
-                self.draw_button(
-                    &mut bmp,
-                    next_rect,
-                    self.t("library.next"),
-                    Action::LibraryPage(page + 1),
-                    targets,
-                );
-            }
+        let row_bytes = PAGE_W as usize;
+        for y in 0..view_h as usize {
+            let src = y * row_bytes;
+            let dst = (view_top as usize + y) * row_bytes;
+            bmp.pixels[dst..dst + row_bytes]
+                .copy_from_slice(&list_bmp.pixels[src..src + row_bytes]);
         }
-        let pager = self.tf(
-            "library.pager",
-            &[&(page + 1).to_string(), &total_pages.max(1).to_string()],
-        );
-        self.draw_text(&mut bmp, &pager, MARGIN, PAGE_H - 58, 18.0, false, 0);
+        if scroll_max > 0 {
+            let track_x = PAGE_W - 34;
+            let track_w = 8;
+            bmp.fill_rect(track_x, view_top, track_w as u32, view_h as u32, 220);
+            let thumb_h = ((view_h as i64 * view_h as i64) / total_h.max(1) as i64).max(36) as i32;
+            let thumb_y = view_top
+                + ((scroll as i64 * (view_h - thumb_h).max(1) as i64) / scroll_max.max(1) as i64)
+                    as i32;
+            bmp.fill_rect(track_x, thumb_y, track_w as u32, thumb_h as u32, 0);
+        }
         bmp
     }
 
