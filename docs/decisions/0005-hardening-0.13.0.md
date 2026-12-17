@@ -1,8 +1,8 @@
-# ADR 0005 — Endurecimiento y corrección de defectos críticos (0.12.0)
+# ADR 0005 — Endurecimiento y corrección de defectos críticos (0.13.0)
 
-- **Estado:** aceptada en la rama `audit/hardening-0.12.0` (pendiente de revisión)
+- **Estado:** aceptada y desplegada en Kindle; pendiente de revisión, merge y tag (rama de trabajo `audit/hardening-0.12.0`)
 - **Fecha:** 2026-12-17
-- **Ámbito:** `app/` y `engine/` (sin bump de versión ni publicación)
+- **Ámbito:** `app/` y `engine/` (versión 0.13.0)
 - **Relacionado:** `docs/app.md`, `docs/engine.md`, `docs/security.md`,
   `docs/decisions/0003-aplicacion-autonoma-rust.md`
 

@@ -6,6 +6,8 @@ Todas las versiones notables se documentan aquí. El formato sigue
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-17
+
 ### Security
 
 - **SSH en tres modalidades explícitas:** `SshMode::{Disabled, PublicKey,
@@ -65,7 +67,7 @@ Todas las versiones notables se documentan aquí. El formato sigue
   reutilización de UI, diseño inicial, riesgos, entorno auditado, ADR 0001 y
   auditoría técnica antigua.
 
-### Verified (rama `audit/hardening-0.12.0`, sin publicar)
+### Verified (0.13.0)
 
 - `cargo fmt --all --check`: OK.
 - `cargo clippy --workspace --all-targets --all-features -- -D warnings`: OK.
@@ -75,14 +77,19 @@ Todas las versiones notables se documentan aquí. El formato sigue
 - `cargo audit`: 0 vulnerabilidades (solo warning de mantenimiento de
   `ttf-parser 0.25.1`, transitiva de `fontdue`, sin versión corregida).
 - Build ARMv7 release correcto: `neoreader` SHA-256
-  `b53cf8582cc392c8c9518959c39838780b88142a3259a378a96d093564996aff` y
+  `785fd3d5d44cfa3d550cdc9313fbe27635f42c05e783bda9699848efa6a2e1e9` y
   `neoreader-engine` SHA-256
-  `236ca0b9e0d7eee088a63ff889573e47f01761c00d9163e078a59c9874f82bad`;
-  ambos ELF ARM EABI5 estáticos.
-- Smoke local: snapshot Home, `--list`, `--ssh-mode disabled` (devuelve
-  `active=false listening=false`), `info` y `bench` del motor.
-- Sin bump de versión, sin tag y sin fusión en `main`; pendiente de revisión y
-  despliegue/verificación en Kindle real.
+  `185a8ca1d4412d4683c60019ed0a7603fd39610f12968a8c530baa6023c2fd79`;
+  ambos ELF 32-bit ARM EABI5 estáticos.
+- Desplegado en Kindle real (`10.0.1.36:2222`, solo lectura después de la
+  actualización): `neoreader 0.13.0` (SHA-256
+  `785fd3d5d44cfa3d550cdc9313fbe27635f42c05e783bda9699848efa6a2e1e9`),
+  app PID `24108`, `framebuffer 1236x1648`, input `/dev/input/event1`.
+  Migración desde `0.12.0` con `ssh_server=1` legado ignorado y
+  `ssh_mode=public_key` configurado: Dropbear PID `24126` con `-s` (sin `-n`),
+  CWD `/mnt/us/neoreader`, clave pública autorizada, `/tmp/root` en `2700`,
+  reglas iptables de 2222 activas y acceso por clave verificado.
+- Sin tag ni fusión en `main`; pendiente de revisión y merge del PR.
 
 ## [0.12.0] - 2026-12-16
 
