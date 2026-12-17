@@ -37,7 +37,8 @@ Rust.
 
 ## Dependencias aceptadas
 
-- `zip` 2.6.1 (contenedor ZIP/EPUB y DEFLATE).
+- `zip` 9.9.0 (contenedor ZIP/EPUB y DEFLATE; actualizado desde 2.6.1 en
+  el hardening de 0.12.0 para corregir avisos RUSTSEC-2026).
 - `fontdue` 0.9.5 (parseo TrueType y rasterizado de glifos).
 
 Todo lo demás (extracción de texto, estructura EPUB/HTML, TOC, búsqueda,

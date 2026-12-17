@@ -195,9 +195,10 @@ fn hash_write(property: &str, input: &str) -> Result<String, String> {
         .wait_with_output()
         .map_err(|err| format!("wait lipc-hash-prop {property}: {err}"))?;
     if !output.status.success() {
+        // Do not echo stderr: LIPC diagnostics could include input fragments.
         return Err(format!(
-            "lipc-hash-prop {property}: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
+            "lipc-hash-prop {property} exited with {}",
+            output.status
         ));
     }
     Ok(String::from_utf8_lossy(&output.stdout).to_string())
@@ -355,25 +356,6 @@ fn quote_hash(value: &str) -> String {
     value.replace('\\', "\\\\").replace('"', "\\\"")
 }
 
-fn psk_for(ssid: &str, password: &str) -> Result<String, String> {
-    let password = password.trim();
-    if password.len() == 64 && password.chars().all(|ch| ch.is_ascii_hexdigit()) {
-        return Ok(password.to_ascii_lowercase());
-    }
-    let output = Command::new("/usr/bin/wpa_passphrase")
-        .args([ssid, password])
-        .output()
-        .map_err(|err| format!("wpa_passphrase: {err}"))?;
-    if !output.status.success() {
-        return Err("wpa_passphrase failed".into());
-    }
-    let text = String::from_utf8_lossy(&output.stdout);
-    text.lines()
-        .find_map(|line| line.trim().strip_prefix("psk="))
-        .map(|value| value.trim().to_string())
-        .ok_or_else(|| "wpa_passphrase returned no psk".to_string())
-}
-
 fn profile_smethod(open: bool, key_mgmt: &str) -> &'static str {
     if open {
         return "open";
@@ -408,7 +390,7 @@ pub fn connect(
             )
         } else {
             let password = password.ok_or_else(|| "missing Wi-Fi password".to_string())?;
-            let psk = psk_for(ssid, password)?;
+            let psk = crate::platform::wpa::wpa_psk(ssid, password)?;
             format!(
                 "{{ essid = \"{}\", smethod = \"{}\", secured = \"yes\", psk = \"{}\" }}",
                 quote_hash(ssid),

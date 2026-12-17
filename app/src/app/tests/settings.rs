@@ -143,8 +143,17 @@ fn settings_screen_toggles_and_persists() {
     assert!(app.tap(618, 662));
     assert_eq!(app.subpage(), Some(SettingsSubpage::Ssh));
     let _ = app.render();
-    assert!(app.tap(618, 596));
-    assert!(!app.settings().ssh_server);
+    assert!(app.tap(618, 704));
+    assert_eq!(app.settings().ssh_mode, SshMode::PublicKey);
+    assert_eq!(app.take_ssh_change(), Some(SshMode::PublicKey));
+    let _ = app.render();
+    assert!(app.tap(618, 818));
+    assert_eq!(app.settings().ssh_mode, SshMode::AllowNoPassword);
+    assert_eq!(app.take_ssh_change(), Some(SshMode::AllowNoPassword));
+    let _ = app.render();
+    assert!(app.tap(618, 704));
+    assert_eq!(app.settings().ssh_mode, SshMode::PublicKey);
+    assert_eq!(app.take_ssh_change(), Some(SshMode::PublicKey));
     let _ = app.render();
     assert!(app.tap(212, 416));
     assert_eq!(app.subpage(), None);
@@ -162,7 +171,7 @@ fn settings_screen_toggles_and_persists() {
     assert_eq!(app2.settings().language, Language::En);
     assert!(app2.settings().night_mode);
     assert!(!app2.settings().autostart);
-    assert!(!app2.settings().ssh_server);
+    assert_eq!(app2.settings().ssh_mode, SshMode::PublicKey);
     assert_eq!(app2.settings().refresh_mode, RefreshMode::Full);
     assert_eq!(app2.settings().reading_profile, ReadingProfile::Custom);
     assert_eq!(app2.settings().font_family, FontFamily::Serif);
@@ -177,6 +186,7 @@ fn settings_screen_toggles_and_persists() {
     let saved = fs::read_to_string(data.join("settings.tsv")).unwrap();
     assert!(saved.contains("autostart\t0"));
     assert!(saved.contains("night_mode\t1"));
+    assert!(saved.contains("ssh_mode\tpublic_key"));
     assert!(saved.contains("ssh_server\t0"));
     assert!(saved.contains("sleep_timeout\t15"));
     assert!(saved.contains("touch_zones\tinverted"));

@@ -6,7 +6,44 @@ Todas las versiones notables se documentan aquí. El formato sigue
 
 ## [Unreleased]
 
+### Security
+
+- **SSH en tres modalidades explícitas:** `SshMode::{Disabled, PublicKey,
+  AllowNoPassword}` sustituye al booleano `ssh_server`; instalaciones nuevas
+  arrancan desactivadas y el antiguo `ssh_server=1` no reactiva SSH al
+  actualizar. Clave pública con validación de `authorized_keys` y Dropbear
+  `-s`; sin contraseña solo explícito con Dropbear `-n`, advertencia visible
+  en UI y CLI `--ssh-mode`. Firewall y estado real del puerto 2222; limpieza
+  de proceso/reglas al desactivar o fallar.
+- **Contraseñas Wi-Fi fuera de `argv`:** PSK WPA derivada en proceso con
+  PBKDF2-HMAC-SHA1 (sin `wpa_passphrase` ni dependencias nuevas); contraseña
+  de 8..63 caracteres o PSK hex de 64.
+
+### Fixed
+
+- **Persistencia atómica:** `platform::atomic::write_atomic` (temporal mismo
+  directorio, `sync_all`, `rename`, sync de directorio best-effort y limpieza
+  de huérfanos) aplicada a `settings.tsv`, `progress.tsv`, `last_read.txt`,
+  `bookmarks.tsv` y `highlights.tsv`.
+- **Motor EPUB robusto:** `EngineLimits` configurable (128 MiB EPUB, 32 MiB
+  documento/entrada ZIP, 128 MiB acumulados, 10 000 entradas, 16 MiB imagen,
+  16 MP/1200 px) valida tamaños, ZIP e imágenes antes de reservar/decodificar;
+  nuevas variantes `*_with_limits` y `EngineError::ResourceLimit`.
+- **Framebuffer e input:** validación de dimensiones, offsets, `line_length`,
+  `smem_len`, overflow e ioctl antes de mmap; reintento `EINTR` en refresco;
+  autodetección de táctil por capacidades evdev y validación de coordenadas
+  (`--input-dev` como override manual).
+- **Dependencia ZIP:** `zip` actualizado de 2.6.1 a 9.9.0 (requisito
+  `>=9.0.5` en `engine/Cargo.toml`) por RUSTSEC-2026-0367/0368/0369/0429/0545/0548.
+  `cargo audit` queda sin vulnerabilidades; permanece el aviso de mantenimiento
+  de `ttf-parser 0.25.1` (transitiva de `fontdue`, sin versión corregida).
+
 ### Added
+
+- ADR 0005, pruebas de las tres modalidades SSH, firewall/arranque Dropbear,
+  límites EPUB/ZIP/imágenes, escrituras atómicas, PBKDF2 WPA y
+  framebuffer/input; CI con `--all-features`, smoke CLI `--ssh-mode` y
+  `cargo audit`.
 
 - **Logo y capturas de ejemplo para el repositorio:** logo vectorial y PNG en
   `docs/assets/logo.{svg,png}`; galería de capturas E-Ink 1236 × 1648 de la
@@ -27,6 +64,25 @@ Todas las versiones notables se documentan aquí. El formato sigue
   documentos históricos obsoletos de integración, arquitectura de KOReader,
   reutilización de UI, diseño inicial, riesgos, entorno auditado, ADR 0001 y
   auditoría técnica antigua.
+
+### Verified (rama `audit/hardening-0.12.0`, sin publicar)
+
+- `cargo fmt --all --check`: OK.
+- `cargo clippy --workspace --all-targets --all-features -- -D warnings`: OK.
+- `cargo test --workspace`: **91 tests OK** (55 app + 30 motor unitarios + 6
+  integración), incluidos los tests nuevos de SSH, firewall, EPUB/ZIP, imágenes,
+  escrituras atómicas, PBKDF2 Wi-Fi, framebuffer e input.
+- `cargo audit`: 0 vulnerabilidades (solo warning de mantenimiento de
+  `ttf-parser 0.25.1`, transitiva de `fontdue`, sin versión corregida).
+- Build ARMv7 release correcto: `neoreader` SHA-256
+  `b53cf8582cc392c8c9518959c39838780b88142a3259a378a96d093564996aff` y
+  `neoreader-engine` SHA-256
+  `236ca0b9e0d7eee088a63ff889573e47f01761c00d9163e078a59c9874f82bad`;
+  ambos ELF ARM EABI5 estáticos.
+- Smoke local: snapshot Home, `--list`, `--ssh-mode disabled` (devuelve
+  `active=false listening=false`), `info` y `bench` del motor.
+- Sin bump de versión, sin tag y sin fusión en `main`; pendiente de revisión y
+  despliegue/verificación en Kindle real.
 
 ## [0.12.0] - 2026-12-16
 

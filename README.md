@@ -44,17 +44,20 @@ ficheros PGM de verificación quedan en local fuera de Git.
 - **Rendimiento:** caché LRU de 8 páginas renderizadas, marcas incrementales de búsqueda/subrayado, escaneo rápido de metadatos EPUB y CLI `neoreader-engine bench`.
 - **EPUB/HTML rico y tipografía:** imágenes PNG/JPEG, cursiva/negrita, citas y alineación; fuentes **Sans/Serif/Mono**, perfiles de lectura, justificación, sangría y espacio entre párrafos.
 - **Biblioteca completa:** orden por título/autor/progreso/fecha, filtro en vivo con teclado, vista lista/rejilla y **portada real del EPUB** (EPUB3/EPUB2) con caché perezosa.
+- **Endurecimiento:** límites configurables de EPUB/ZIP/imágenes (`EngineLimits`), escrituras atómicas con fsync/rename, validación de framebuffer y autodetección táctil por capacidades evdev (`--input-dev` para override).
 - **Ajustes rápidos en el lector:** panel de engranaje con **slider táctil de luz frontal** (tocar/arrastrar), modo noche, refresco E-Ink, perfil/tamaño de letra, Wi-Fi, **Modo avión**, SSH y suspensión.
+- **SSH con tres modalidades explícitas:** desactivado por defecto, **clave pública** (`authorized_keys`, Dropbear `-s`) o **sin contraseña** solo si se activa a mano (Dropbear `-n`, advertencia visible); firewall y estado real del puerto 2222. CLI: `--ssh-mode disabled|public-key|no-password`.
 - **Selección libre y notas:** subrayado por palabra/rango arrastrando sobre el texto, lista de **Notas**, editor de notas con teclado móvil, salto y eliminación.
-- **Wi-Fi propio:** escaneo de redes, SSID/señal/estado, conexión de redes abiertas o guardadas, listado de **redes guardadas** aunque no estén en el escaneo, **Olvidar** perfiles guardados (`deleteProfile`) y pantalla de contraseña con teclado móvil integrada en Ajustes → Red → Wi-Fi.
+- **Wi-Fi propio:** escaneo de redes, SSID/señal/estado, conexión de redes abiertas o guardadas, listado de **redes guardadas** aunque no estén en el escaneo, **Olvidar** perfiles guardados (`deleteProfile`) y pantalla de contraseña con teclado móvil integrada en Ajustes → Red → Wi-Fi; PSK derivada en proceso (PBKDF2) sin exponer contraseñas en argv.
 - **i18n ES/EN** con catálogos JSON en `app/locale/` y cambio de idioma en Ajustes → Sistema.
 - Biblioteca propia: escanea TXT, HTML/XHTML y EPUB sin usar KOReader.
 - Datos propios en `/mnt/us/neoreader/data/`: progreso (`progress.tsv`),
   último libro (`last_read.txt`), ajustes (`settings.tsv`), marcadores
   (`bookmarks.tsv`) y subrayados (`highlights.tsv`).
-- Framebuffer directo `/dev/fb0` (mxcfb MTK) y entrada táctil evdev; sin
-  `fbink` ni módulos de KOReader.
-- CLI de pruebas: `--snapshot`, `--open`, `--page`, `--tap`, `--list`, `--once`.
+- Framebuffer directo `/dev/fb0` (mxcfb MTK) y entrada táctil evdev con
+  autodetección por capacidades; sin `fbink` ni módulos de KOReader.
+- CLI de pruebas: `--snapshot`, `--open`, `--page`, `--tap`, `--list`, `--once`,
+  `--ssh-mode` y `--input-dev` (override manual).
 - Documentación: [docs/app.md](docs/app.md) y
   [ADR 0003](docs/decisions/0003-aplicacion-autonoma-rust.md).
 
@@ -101,6 +104,7 @@ cargo run --release -p neoreader-engine -- search engine/examples/sample.epub ru
 | [Verificación 0.2.0 en Kindle](docs/audits/entrega-0.2.0.md) | App autónoma y motor 0.2.0 ejecutados en PaperWhite 5 sin KOReader activo |
 | [Integración Kindle](docs/audits/integracion-kindle-0.2.0.md) | Autoarranque real, luz frontal, reposo, Wi-Fi, SSH, zonas táctiles, E-Ink y verificación 0.4.0 |
 | [ADR 0004: versionado y release](docs/decisions/0004-versionado-y-release.md) | Versión única de workspace, SemVer, tags `vX.Y.Z` y flujo de release |
+| [ADR 0005: hardening 0.12.0](docs/decisions/0005-hardening-0.12.0.md) | SSH en tres modos, PSK Wi-Fi en proceso, escrituras atómicas, límites EPUB y validación de dispositivo |
 
 ## Estructura del workspace
 

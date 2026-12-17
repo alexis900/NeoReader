@@ -83,7 +83,8 @@ docs/
 ├── decisions/
 │   ├── 0002-motor-rust-desde-cero.md
 │   ├── 0003-aplicacion-autonoma-rust.md
-│   └── 0004-versionado-y-release.md
+│   ├── 0004-versionado-y-release.md
+│   └── 0005-hardening-0.12.0.md
 ├── assets/                    # logo versionado y capturas locales de verificación
 ├── screenshots/               # capturas de ejemplo versionadas de la app
 └── audits/
@@ -110,11 +111,12 @@ docs/
 
 La CI de GitHub Actions (`.github/workflows/ci.yml`) ejecuta en `ubuntu-24.04`:
 
-- `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`
+- `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --all-features -- -D warnings`
   y `cargo test --workspace`.
 - Smoke tests de CLI/snapshots (`--snapshot`, `--list`, `info`, `bench`).
 - Build de los binarios estáticos ARMv7 (`armv7-unknown-linux-musleabihf`) con
   `rust-lld`.
+- `cargo audit` sobre las dependencias del workspace.
 - Validación de Conventional Commits en pull requests mediante
   `scripts/check-commit-messages.sh`.
 

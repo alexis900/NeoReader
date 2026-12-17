@@ -1,5 +1,6 @@
 use crate::i18n;
 use crate::i18n::Language;
+use crate::platform::ssh::SshMode;
 use neoreader_engine::{Book, FontFamily, LayoutConfig, PagedBook};
 use std::path::PathBuf;
 
@@ -269,7 +270,7 @@ pub(crate) fn reading_profile_label(lang: Language, profile: ReadingProfile) -> 
 pub struct AppSettings {
     pub autostart: bool,
     pub night_mode: bool,
-    pub ssh_server: bool,
+    pub ssh_mode: SshMode,
     pub sleep_timeout_minutes: u32,
     pub invert_touch_zones: bool,
     pub language: Language,
@@ -292,7 +293,7 @@ impl Default for AppSettings {
         Self {
             autostart: true,
             night_mode: false,
-            ssh_server: true,
+            ssh_mode: SshMode::Disabled,
             sleep_timeout_minutes: 5,
             invert_touch_zones: false,
             language: Language::Es,
@@ -352,7 +353,8 @@ pub(crate) enum Action {
     OpenSettings,
     ToggleAutostart,
     ToggleNightMode,
-    ToggleSshServer,
+    SetSshMode(SshMode),
+    CycleSshMode,
     SelectSettingsSection(SettingsSection),
     OpenSubpage(SettingsSubpage),
     BackToRoot,

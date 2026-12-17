@@ -45,6 +45,9 @@
 - [x] Escaneo rápido de metadatos EPUB y benchmark con EPUB reales
   (`neoreader-engine bench`).
 - [ ] Endurecimiento con corpus más amplio de EPUB reales.
+- [x] Hardening 0.12.0 (rama `audit/hardening-0.12.0`, sin publicar):
+  SSH en tres modos explícitos, PSK Wi-Fi en proceso, escrituras atómicas,
+  límites EPUB/ZIP/imágenes, validación de framebuffer e input evdev.
 
 ## Biblioteca completa (completada)
 
@@ -53,7 +56,7 @@
 - [x] Vista Lista (5/página) y Rejilla 3×3 (9/página).
 - [x] Portada real EPUB3/EPUB2 con `read_book_cover`, caché perezosa y
   visualización en Biblioteca y carrusel de Home.
-- [x] 49 tests en el workspace.
+- [x] 91 tests en el workspace.
 
 ## Lector avanzado (completado)
 

@@ -28,7 +28,7 @@ jobs:
       - name: Format
         run: cargo fmt --all --check
       - name: Clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
       - name: Tests
         run: cargo test --workspace
       - name: CLI smoke tests
@@ -40,8 +40,23 @@ jobs:
           test -s /tmp/neoreader-ci-home.pgm
           cargo run --release -q -p neoreader-app -- \
             --library engine/examples --data-dir /tmp/neoreader-ci --list
+          cargo run --release -q -p neoreader-app -- \
+            --library engine/examples --data-dir /tmp/neoreader-ci --ssh-mode disabled
           cargo run --release -q -p neoreader-engine -- info engine/examples/sample.epub
           cargo run --release -q -p neoreader-engine -- bench engine/examples/sample.epub
+
+  audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.95.0"
+      - uses: Swatinem/rust-cache@v2
+      - name: Audit dependencies
+        run: |
+          cargo install cargo-audit --locked
+          cargo audit
 
   armv7:
     runs-on: ubuntu-24.04
