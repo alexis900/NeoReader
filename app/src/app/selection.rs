@@ -386,7 +386,7 @@ impl App {
                 ));
             }
         }
-        fs::write(self.config.data_dir.join("bookmarks.tsv"), out)
+        platform::atomic::write_atomic(&self.config.data_dir.join("bookmarks.tsv"), out.as_bytes())
     }
 
     pub(crate) fn save_highlights(&self) -> std::io::Result<()> {
@@ -405,7 +405,7 @@ impl App {
                 ));
             }
         }
-        fs::write(self.config.data_dir.join("highlights.tsv"), out)
+        platform::atomic::write_atomic(&self.config.data_dir.join("highlights.tsv"), out.as_bytes())
     }
 
     pub(crate) fn save_state(&self) -> std::io::Result<()> {
@@ -419,10 +419,10 @@ impl App {
                 path, record.page, record.total_pages
             ));
         }
-        fs::write(self.config.data_dir.join("progress.tsv"), out)?;
+        platform::atomic::write_atomic(&self.config.data_dir.join("progress.tsv"), out.as_bytes())?;
         if let Some(last) = &self.last_read {
-            fs::write(
-                self.config.data_dir.join("last_read.txt"),
+            platform::atomic::write_atomic(
+                &self.config.data_dir.join("last_read.txt"),
                 last.to_string_lossy().as_bytes(),
             )?;
         }
@@ -432,10 +432,11 @@ impl App {
     pub(crate) fn save_settings(&self) -> std::io::Result<()> {
         fs::create_dir_all(&self.config.data_dir)?;
         let out = format!(
-            "autostart\t{}\nnight_mode\t{}\nssh_server\t{}\nsleep_timeout\t{}\ntouch_zones\t{}\nlanguage\t{}\nfont_size\t{:.1}\nmargin\t{:.1}\nline_height\t{:.2}\nkeyboard_layout\t{}\nrefresh_mode\t{}\nreading_profile\t{}\nfont_family\t{}\njustify_text\t{}\nparagraph_indent\t{:.1}\nparagraph_gap\t{:.2}\nlibrary_sort\t{}\nlibrary_view\t{}\n",
+            "autostart\t{}\nnight_mode\t{}\nssh_mode\t{}\nssh_server\t{}\nsleep_timeout\t{}\ntouch_zones\t{}\nlanguage\t{}\nfont_size\t{:.1}\nmargin\t{:.1}\nline_height\t{:.2}\nkeyboard_layout\t{}\nrefresh_mode\t{}\nreading_profile\t{}\nfont_family\t{}\njustify_text\t{}\nparagraph_indent\t{:.1}\nparagraph_gap\t{:.2}\nlibrary_sort\t{}\nlibrary_view\t{}\n",
             bool_flag(self.settings.autostart),
             bool_flag(self.settings.night_mode),
-            bool_flag(self.settings.ssh_server),
+            self.settings.ssh_mode.code(),
+            bool_flag(self.settings.ssh_mode == SshMode::AllowNoPassword),
             self.settings.sleep_timeout_minutes,
             if self.settings.invert_touch_zones {
                 "inverted"
@@ -456,6 +457,6 @@ impl App {
             self.settings.library_sort.code(),
             self.settings.library_view.code()
         );
-        fs::write(self.config.data_dir.join("settings.tsv"), out)
+        platform::atomic::write_atomic(&self.config.data_dir.join("settings.tsv"), out.as_bytes())
     }
 }

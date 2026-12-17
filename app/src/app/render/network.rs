@@ -383,44 +383,58 @@ impl App {
                     self.t("settings.ssh_section"),
                     516,
                 );
-                let ssh_rect = Rect {
-                    x: MARGIN,
-                    y: 540,
-                    w: content_w,
-                    h: 112,
+                let modes = [
+                    (SshMode::Disabled, "settings.ssh_mode_disabled"),
+                    (SshMode::PublicKey, "settings.ssh_mode_public_key"),
+                    (SshMode::AllowNoPassword, "settings.ssh_mode_no_password"),
+                ];
+                for (index, (mode, key)) in modes.iter().enumerate() {
+                    let rect = Rect {
+                        x: MARGIN,
+                        y: 540 + index as i32 * 114,
+                        w: content_w,
+                        h: 100,
+                    };
+                    self.draw_icon_toggle_button(
+                        bmp,
+                        rect,
+                        self.t(key),
+                        Icon::ServerTower,
+                        self.settings.ssh_mode == *mode,
+                        Action::SetSshMode(*mode),
+                        targets,
+                    );
+                }
+                let status = if self.ssh_status.active() {
+                    let pid = self.ssh_status.pid.unwrap_or(0).to_string();
+                    self.tf("settings.ssh_status_active", &[&pid])
+                } else {
+                    self.t("settings.ssh_status_stopped").to_string()
                 };
-                self.draw_icon_button(
-                    bmp,
-                    ssh_rect,
-                    &self.tf(
-                        "settings.ssh_server",
-                        &[enabled_label(
-                            self.settings.language,
-                            self.settings.ssh_server,
-                        )],
-                    ),
-                    Icon::ServerTower,
-                    Action::ToggleSshServer,
-                    targets,
-                );
-                self.draw_text(
-                    bmp,
-                    self.t("settings.ssh_help1"),
-                    MARGIN,
-                    724,
-                    24.0,
-                    false,
-                    0,
-                );
-                self.draw_text(
-                    bmp,
-                    self.t("settings.ssh_help2"),
-                    MARGIN,
-                    770,
-                    24.0,
-                    false,
-                    0,
-                );
+                let status = self.truncate_text(&status, content_w as f32, 24.0, true);
+                self.draw_text(bmp, &status, MARGIN, 916, 24.0, true, 0);
+                if let Some(message) = &self.ssh_message {
+                    let message = self.truncate_text(message, content_w as f32, 22.0, false);
+                    self.draw_text(bmp, &message, MARGIN, 960, 22.0, false, 0);
+                }
+                let help = match self.settings.ssh_mode {
+                    SshMode::Disabled => vec![
+                        self.t("settings.ssh_help_disabled_1"),
+                        self.t("settings.ssh_help_disabled_2"),
+                    ],
+                    SshMode::PublicKey => vec![
+                        self.t("settings.ssh_help_public_key_1"),
+                        self.t("settings.ssh_help_public_key_2"),
+                    ],
+                    SshMode::AllowNoPassword => vec![
+                        self.t("settings.ssh_help_no_password_1"),
+                        self.t("settings.ssh_help_no_password_2"),
+                    ],
+                };
+                for (index, line) in help.iter().enumerate() {
+                    let line = self.truncate_text(line, content_w as f32, 24.0, false);
+                    self.draw_text(bmp, &line, MARGIN, 1012 + index as i32 * 44, 24.0, false, 0);
+                }
             }
             _ => {}
         }

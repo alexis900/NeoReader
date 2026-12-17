@@ -27,7 +27,7 @@
 - [x] CLI de snapshots y pruebas; 2 tests de flujo de la aplicación.
 - [x] Binario estático ARMv7 `neoreader` compilado para Kindle PaperWhite 5.
 
-## Próximos pasos (post-0.12.0)
+## Próximos pasos (post-0.13.0)
 
 - [ ] Verificación en Kindle despierto: ejecutar `neoreader --once` y capturar
   evidencia del framebuffer/evdev reales.
@@ -45,6 +45,9 @@
 - [x] Escaneo rápido de metadatos EPUB y benchmark con EPUB reales
   (`neoreader-engine bench`).
 - [ ] Endurecimiento con corpus más amplio de EPUB reales.
+- [x] Hardening 0.13.0 (rama `audit/hardening-0.12.0`, desplegado en Kindle; pendiente de merge/tag):
+  SSH en tres modos explícitos, PSK Wi-Fi en proceso, escrituras atómicas,
+  límites EPUB/ZIP/imágenes, validación de framebuffer e input evdev.
 
 ## Biblioteca completa (completada)
 
@@ -53,7 +56,7 @@
 - [x] Vista Lista (5/página) y Rejilla 3×3 (9/página).
 - [x] Portada real EPUB3/EPUB2 con `read_book_cover`, caché perezosa y
   visualización en Biblioteca y carrusel de Home.
-- [x] 49 tests en el workspace.
+- [x] 91 tests en el workspace.
 
 ## Lector avanzado (completado)
 

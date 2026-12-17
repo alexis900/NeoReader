@@ -26,6 +26,7 @@ pub(crate) mod prelude {
     pub(crate) use crate::platform;
     pub(crate) use crate::platform::diag::DiagStatus;
     pub(crate) use crate::platform::light::LightStatus;
+    pub(crate) use crate::platform::ssh::{SshMode, SshStatus};
     pub(crate) use crate::platform::wifi::{WifiNetwork, WifiStatus};
     pub(crate) use neoreader_engine::{
         open_book, read_book_cover, Bitmap, Engine, FontFamily, HighlightRange, ImageData,

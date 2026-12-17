@@ -1,3 +1,4 @@
+pub mod atomic;
 pub mod autostart;
 pub mod diag;
 pub mod framebuffer;
@@ -5,3 +6,4 @@ pub mod input;
 pub mod light;
 pub mod ssh;
 pub mod wifi;
+pub(crate) mod wpa;

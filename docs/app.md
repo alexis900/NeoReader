@@ -1,8 +1,8 @@
-# NeoReader autónomo 0.12.0
+# NeoReader autónomo 0.13.0
 
-`neoreader-app` v0.12.0 es la aplicación autónoma de NeoReader para
+`neoreader-app` v0.13.0 es la aplicación autónoma de NeoReader para
 Kindle: no carga Lua, no usa módulos de KOReader, no lee sus ajustes ni
-escribe en sus directorios. Usa el motor Rust `neoreader-engine 0.12.0` y pinta
+escribe en sus directorios. Usa el motor Rust `neoreader-engine 0.13.0` y pinta
 su propia interfaz directamente en el framebuffer.
 
 ## Estructura
@@ -37,14 +37,16 @@ app/
 │       ├── framebuffer.rs   # /dev/fb0 + ioctl mxcfb MTK (PW5)
 │       ├── input.rs         # /dev/input/event* (evdev táctil)
 │       ├── light.rs         # luz frontal vía powerd (flIntensity)
-│       ├── ssh.rs           # Dropbear propio gestionado por la app
+│       ├── atomic.rs        # escritura atómica (temporal + fsync + rename)
+│       ├── ssh/             # modos SSH, Dropbear, firewall y estado real
+│       ├── wpa.rs           # PBKDF2-HMAC-SHA1 para PSK Wi-Fi en proceso
 │       └── wifi.rs          # estado/escaneo/conexión Wi-Fi vía wifid
 └── ...
 ```
 
 ## Capturas
 
-Capturas E-Ink de ejemplo (1236 × 1648, NeoReader 0.12.0) versionadas en
+Capturas E-Ink de ejemplo (1236 × 1648, NeoReader 0.13.0) versionadas en
 `docs/screenshots/`: Home, Biblioteca, Lector, Ajustes rápidos, Redes Wi-Fi y
 Modo avión. El logo del proyecto está en `docs/assets/logo.svg` y
 `docs/assets/logo.png`.
@@ -123,17 +125,20 @@ Modo avión. El logo del proyecto está en `docs/assets/logo.svg` y
     tamaño, márgenes, interlineado, **Justificar texto**, **Sangría**
     (0/1/2 em) y **Espacio entre párrafos** (0.0/0.5/1.0/1.5 em).
   - **Red:** subapartados **Wi-Fi** (estado, SSID/IP, activar/desactivar,
-    actualizar y **Redes Wi-Fi**) y **SSH** (interruptor del servidor propio),
-    además de la opción directa **Modo avión: Activado/Desactivado** (equivale
-    a desactivar/activar el Wi-Fi del Kindle). **Ajustes rápidos** incluye
-    también el botón **Modo avión** junto a Wi-Fi y SSH.
+    actualizar y **Redes Wi-Fi**), **SSH** (tres modos explícitos: Desactivado
+    por defecto, Clave pública y Sin contraseña con advertencia) y la opción
+    directa **Modo avión: Activado/Desactivado** (equivale a desactivar/activar
+    el Wi-Fi del Kindle). **Ajustes rápidos** incluye también **Modo avión** y
+    un botón SSH que cicla entre los tres modos mostrando su estado real.
     - **Redes Wi-Fi:** escaneo real con `wifid`, lista paginada (5 por página)
       con SSID, señal 1–5 y estado Recordada/Protegida/Abierta. Tocar una red
       abierta o guardada conecta directamente; una protegida no guardada abre
       **Contraseña Wi-Fi** con teclado móvil ES/EN, enmascarado, Limpiar y
-      validación de 8 caracteres mínimos. La conexión crea perfil con
-      `createProfile` (PSK vía `wpa_passphrase`, `smethod` según `key_mgmt`:
-      `open`/`wpa`/`wpa2`/`sae`) y usa `cmConnect`; los errores y el estado se
+      validación de 8..63 caracteres. La PSK se deriva en proceso con
+      PBKDF2-HMAC-SHA1 (`platform::wpa`) para no pasar la contraseña como
+      argumento de proceso; la conexión crea perfil con `createProfile`
+      (`smethod` según `key_mgmt`: `open`/`wpa`/`wpa2`/`sae`) y usa
+      `cmConnect`; los errores y el estado se
       muestran en pantalla. Las redes recordadas del escaneo muestran un botón
       **Olvidar** que borra el perfil con `deleteProfile <netid>` y refresca
       la lista. La lista incluye también **redes guardadas** de `wifid`
@@ -144,11 +149,12 @@ Modo avión. El logo del proyecto está en `docs/assets/logo.svg` y
     como subapartado (Dispositivo, Pantalla, Motor, Tema y créditos) y selector
     de **Idioma: Español / English**.
 
-  Autoarranque, Modo noche, Servidor SSH, tiempo de reposo, zonas táctiles,
+  Autoarranque, Modo noche, `ssh_mode`, tiempo de reposo, zonas táctiles,
   refresco E-Ink, idioma y ajustes de texto (perfil, familia, tamaño, márgenes,
   interlineado, justificación, sangría y espacio entre párrafos) se guardan en
-  `settings.tsv`; el modo noche invierte toda la interfaz
-  y el lector, el servidor SSH se arranca o detiene al momento desde la app,
+  `settings.tsv` mediante escritura atómica; el modo noche invierte toda la
+  interfaz y el lector, el servidor SSH se arranca o detiene al momento desde
+  la app según la modalidad elegida,
   la luz frontal usa `com.lab126.powerd` y Wi-Fi usa el servicio `wifid` del
   Kindle. La UI es completamente i18n ES/EN: los textos viven en
   `app/locale/es.json` y `app/locale/en.json`, se cargan con `include_str!` y
@@ -166,6 +172,19 @@ No hay migración, importación ni lectura de datos de KOReader. El progreso y e
 
 La biblioteca por defecto es `/mnt/us/documents` y puede cambiarse con
 `--library DIR`.
+
+## Límites de recursos y persistencia
+
+- `neoreader-engine` expone `EngineLimits` configurable y variantes
+  `*_with_limits`: por defecto 128 MiB de EPUB, 32 MiB de documento/entrada
+  ZIP, 128 MiB acumulados de descompresión, 10 000 entradas, 16 MiB por imagen,
+  16 MP y 1200 px de lado. Los límites se comprueban antes de reservar memoria
+  o decodificar (`EngineError::ResourceLimit`).
+- `platform::atomic::write_atomic` usa un temporal en el mismo directorio,
+  `sync_all`, `rename` atómico y sincronización best-effort del directorio,
+  limpiando temporales huérfanos. Se aplica a todos los ficheros de estado y
+  ajustes (`settings.tsv`, `progress.tsv`, `last_read.txt`, `bookmarks.tsv`,
+  `highlights.tsv`).
 
 ## EPUB/HTML rico y tipografía
 
@@ -219,15 +238,17 @@ La biblioteca por defecto es `/mnt/us/documents` y puede cambiarse con
   (vacía/baja/media/llena/cargando) y porcentaje en la esquina superior derecha
   de Home, Biblioteca, Lector, Ajustes y reposo. Se refresca al despertar y tras
   cada toque mediante `com.lab126.powerd` (`battLevel`, `isCharging`).
-- **Pantalla:** abre `/dev/fb0`, consulta `FBIOGET_FSCREENINFO` y
-  `FBIOGET_VSCREENINFO`, exige 8 bits por píxel y hace `mmap` de la memoria del
-  framebuffer. Escribe el bitmap de 8 bits respetando `line_length` (padding
-  incluido) y refresca con `MXCFB_SEND_UPDATE_MTK` (GC16/Full o parcial según
-  el ajuste de refresco E-Ink).
-  Activa el modo rápido con `MXCFB_SET_UPDATE_FLAGS_MTK`.
-- **Entrada:** lee eventos evdev (`EV_ABS`, `BTN_TOUCH`, `ABS_MT_TRACKING_ID`)
-  y convierte el toque a coordenadas de pantalla. Por defecto usa
-  `/dev/input/event1`; se puede cambiar con `--input-dev`.
+- **Pantalla:** abre `/dev/fb0`, valida `FBIOGET_FSCREENINFO` y
+  `FBIOGET_VSCREENINFO` (8 bpp, dimensiones, offsets `xoffset`/`yoffset`,
+  `line_length`, límites de `smem_len` y overflow), comprueba todos los ioctl
+  y hace `mmap` del rango visible con offset correcto. Escribe el bitmap de
+  8 bits respetando `line_length` y refresca con `MXCFB_SEND_UPDATE_MTK`
+  (GC16/Full o parcial), reintentando `EINTR`; activa el modo rápido con
+  `MXCFB_SET_UPDATE_FLAGS_MTK`.
+- **Entrada:** autodetecta `/dev/input/event*` por capacidades evdev
+  (`EV_ABS`, `ABS_X/Y` o `ABS_MT_POSITION_X/Y` + tracking), valida rangos de
+  ejes y limita coordenadas a pantalla. `--input-dev PATH` sigue disponible
+  como override manual.
 - No depende de `/mnt/us/koreader`, de `fbink` ni de librerías Lua.
 
 ### Autoarranque, luz frontal y salida al sistema
@@ -249,23 +270,31 @@ La biblioteca por defecto es `/mnt/us/documents` y puede cambiarse con
 - **Zonas táctiles:** el lector intercambia las acciones de los tercios
   izquierdo/derecho según el ajuste persistido `touch_zones`.
 
-### Acceso SSH de desarrollo
+### Acceso SSH: tres modalidades explícitas
 
-La propia aplicación Rust (`app/src/platform/ssh.rs`) gestiona un Dropbear
-propio en `/mnt/us/neoreader/bin/dropbear` según el ajuste **Servidor SSH**:
+`app/src/platform/ssh/` gestiona Dropbear en `/mnt/us/neoreader/bin/dropbear`,
+puerto 2222, host keys propias en `/mnt/us/neoreader/settings/SSH/` y el
+firewall de iptables asociado:
 
-- al arrancar, si el ajuste está activado, escucha en el puerto 2222, abre el
-  hueco necesario en iptables y usa una host key propia en
-  `/mnt/us/neoreader/settings/SSH/`;
-- si ya hay un servidor propio activo, no lo duplica;
-- el botón **Servidor SSH** de Ajustes lo arranca o detiene inmediatamente y
-  guarda `ssh_server` en `settings.tsv`;
-- al salir de NeoReader (vía `app/kindle/NeoReader.sh`) se limpia cualquier
-  Dropbear o regla de firewall restante y se rearranca `lab126_gui`.
+- **Desactivado (por defecto en instalaciones nuevas):** no arranca Dropbear,
+  retira reglas de firewall y comprueba que el puerto 2222 no quede escuchando.
+- **Clave pública:** exige `authorized_keys` válido en
+  `/mnt/us/neoreader/settings/SSH/authorized_keys`, arranca Dropbear con `-s`
+  (contraseñas deshabilitadas) y ajusta `/tmp/root` a permisos sin escritura de
+  grupo/otros para la autenticación por clave del firmware Kindle.
+- **Sin contraseña (explícito):** único modo que pasa `-n` a Dropbear. La
+  interfaz muestra una advertencia clara: cualquier dispositivo que alcance el
+  puerto 2222 en la red puede obtener acceso root sin autenticación. No se
+  activa automáticamente al actualizar desde 0.12.0 (`ssh_server=1` legado se
+  ignora; hay que elegir la modalidad).
 
-Es acceso de desarrollo sin autenticación (Dropbear `-n`), ligado al ciclo de
-vida de la app y solo para el Kindle de pruebas; no debe exponerse fuera de la
-red local. El binario Dropbear no se versiona en el repositorio.
+Las reglas de firewall solo quedan activas si el proceso gestionado está vivo y
+el puerto escucha de verdad; al desactivar o fallar el arranque se limpian
+proceso y reglas. El estado visible (`Activo`/`Detenido`) se calcula desde el
+puerto real (`/proc/net/tcp*`) y el PID gestionado, por lo que no se informa
+"activo" si Dropbear no está escuchando. `app/kindle/NeoReader.sh` limpia
+cualquier proceso o regla restante al salir. El binario Dropbear no se versiona
+en el repositorio.
 
 ## CLI de la aplicación
 
@@ -281,8 +310,11 @@ neoreader --library engine/examples --data-dir /tmp/neoreader-data \
 neoreader --library engine/examples --data-dir /tmp/neoreader-data \
   --snapshot reader.pgm --open engine/examples/sample.epub --page 1
 
-# Ejecución real en el Kindle (requiere acceso a /dev/fb0 y /dev/input/event1)
+# Ejecución real en el Kindle (framebuffer /dev/fb0 e input evdev auto-detectado)
 neoreader --library /mnt/us/documents --data-dir /mnt/us/neoreader/data
+neoreader --input-dev /dev/input/event1   # override manual del táctil
+neoreader --ssh-mode disabled             # aplica modo SSH y sale
+neoreader --ssh-mode public-key           # requiere authorized_keys válido
 neoreader --once   # dibuja una pantalla y sale (prueba de framebuffer)
 ```
 
@@ -292,8 +324,9 @@ interactivo abierto.
 
 ## Verificación
 
-- `cargo test --workspace`: 49 tests (28 del motor + 21 de la aplicación).
-- `cargo clippy --workspace --all-targets -- -D warnings`: correcto.
+- `cargo test --workspace`: 91 tests (36 del motor + 55 de la aplicación).
+- `cargo clippy --workspace --all-targets --all-features -- -D warnings`: correcto.
+- `cargo audit`: sin vulnerabilidades conocidas (CI).
 - `cargo fmt --all --check`: correcto.
 - Snapshots de host y Kindle verificados en 1236 × 1648: Home (con carrusel de
   portadas de 1, 2 y 3 libros y paginación), Biblioteca, Lector página 1/2

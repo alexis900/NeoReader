@@ -6,7 +6,46 @@ Todas las versiones notables se documentan aquí. El formato sigue
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-17
+
+### Security
+
+- **SSH en tres modalidades explícitas:** `SshMode::{Disabled, PublicKey,
+  AllowNoPassword}` sustituye al booleano `ssh_server`; instalaciones nuevas
+  arrancan desactivadas y el antiguo `ssh_server=1` no reactiva SSH al
+  actualizar. Clave pública con validación de `authorized_keys` y Dropbear
+  `-s`; sin contraseña solo explícito con Dropbear `-n`, advertencia visible
+  en UI y CLI `--ssh-mode`. Firewall y estado real del puerto 2222; limpieza
+  de proceso/reglas al desactivar o fallar.
+- **Contraseñas Wi-Fi fuera de `argv`:** PSK WPA derivada en proceso con
+  PBKDF2-HMAC-SHA1 (sin `wpa_passphrase` ni dependencias nuevas); contraseña
+  de 8..63 caracteres o PSK hex de 64.
+
+### Fixed
+
+- **Persistencia atómica:** `platform::atomic::write_atomic` (temporal mismo
+  directorio, `sync_all`, `rename`, sync de directorio best-effort y limpieza
+  de huérfanos) aplicada a `settings.tsv`, `progress.tsv`, `last_read.txt`,
+  `bookmarks.tsv` y `highlights.tsv`.
+- **Motor EPUB robusto:** `EngineLimits` configurable (128 MiB EPUB, 32 MiB
+  documento/entrada ZIP, 128 MiB acumulados, 10 000 entradas, 16 MiB imagen,
+  16 MP/1200 px) valida tamaños, ZIP e imágenes antes de reservar/decodificar;
+  nuevas variantes `*_with_limits` y `EngineError::ResourceLimit`.
+- **Framebuffer e input:** validación de dimensiones, offsets, `line_length`,
+  `smem_len`, overflow e ioctl antes de mmap; reintento `EINTR` en refresco;
+  autodetección de táctil por capacidades evdev y validación de coordenadas
+  (`--input-dev` como override manual).
+- **Dependencia ZIP:** `zip` actualizado de 2.6.1 a 9.9.0 (requisito
+  `>=9.0.5` en `engine/Cargo.toml`) por RUSTSEC-2026-0367/0368/0369/0429/0545/0548.
+  `cargo audit` queda sin vulnerabilidades; permanece el aviso de mantenimiento
+  de `ttf-parser 0.25.1` (transitiva de `fontdue`, sin versión corregida).
+
 ### Added
+
+- ADR 0005, pruebas de las tres modalidades SSH, firewall/arranque Dropbear,
+  límites EPUB/ZIP/imágenes, escrituras atómicas, PBKDF2 WPA y
+  framebuffer/input; CI con `--all-features`, smoke CLI `--ssh-mode` y
+  `cargo audit`.
 
 - **Logo y capturas de ejemplo para el repositorio:** logo vectorial y PNG en
   `docs/assets/logo.{svg,png}`; galería de capturas E-Ink 1236 × 1648 de la
@@ -27,6 +66,30 @@ Todas las versiones notables se documentan aquí. El formato sigue
   documentos históricos obsoletos de integración, arquitectura de KOReader,
   reutilización de UI, diseño inicial, riesgos, entorno auditado, ADR 0001 y
   auditoría técnica antigua.
+
+### Verified (0.13.0)
+
+- `cargo fmt --all --check`: OK.
+- `cargo clippy --workspace --all-targets --all-features -- -D warnings`: OK.
+- `cargo test --workspace`: **91 tests OK** (55 app + 30 motor unitarios + 6
+  integración), incluidos los tests nuevos de SSH, firewall, EPUB/ZIP, imágenes,
+  escrituras atómicas, PBKDF2 Wi-Fi, framebuffer e input.
+- `cargo audit`: 0 vulnerabilidades (solo warning de mantenimiento de
+  `ttf-parser 0.25.1`, transitiva de `fontdue`, sin versión corregida).
+- Build ARMv7 release correcto: `neoreader` SHA-256
+  `785fd3d5d44cfa3d550cdc9313fbe27635f42c05e783bda9699848efa6a2e1e9` y
+  `neoreader-engine` SHA-256
+  `185a8ca1d4412d4683c60019ed0a7603fd39610f12968a8c530baa6023c2fd79`;
+  ambos ELF 32-bit ARM EABI5 estáticos.
+- Desplegado en Kindle real (`10.0.1.36:2222`, solo lectura después de la
+  actualización): `neoreader 0.13.0` (SHA-256
+  `785fd3d5d44cfa3d550cdc9313fbe27635f42c05e783bda9699848efa6a2e1e9`),
+  app PID `24108`, `framebuffer 1236x1648`, input `/dev/input/event1`.
+  Migración desde `0.12.0` con `ssh_server=1` legado ignorado y
+  `ssh_mode=public_key` configurado: Dropbear PID `24126` con `-s` (sin `-n`),
+  CWD `/mnt/us/neoreader`, clave pública autorizada, `/tmp/root` en `2700`,
+  reglas iptables de 2222 activas y acceso por clave verificado.
+- Sin tag ni fusión en `main`; pendiente de revisión y merge del PR.
 
 ## [0.12.0] - 2026-12-16
 

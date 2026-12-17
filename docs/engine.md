@@ -1,4 +1,4 @@
-# Motor de lectura Rust 0.12.0
+# Motor de lectura Rust 0.13.0
 
 `neoreader-engine` es el motor propio de NeoReader: lectura, maquetación,
 paginación y render de páginas en Rust, sin KOReader, crengine, MuPDF ni
@@ -106,7 +106,7 @@ Dependencias mínimas:
 |---|---|
 | `fontdue 0.9.5` | Parseo y rasterizado de glifos TrueType |
 | `image 0.25.10` | Decodificación PNG/JPEG (sin features por defecto) |
-| `zip 2.6.1` | Contenedor ZIP/EPUB y DEFLATE |
+| `zip 9.9.0` | Contenedor ZIP/EPUB y DEFLATE (actualizado desde 2.6.1 por avisos RUSTSEC-2026) |
 
 Fuentes embebidas: **Droid Sans** (Apache-2.0, licencia en
 `engine/assets/DROID_FONT_LICENSE.txt`) y **Liberation Serif/Mono**
@@ -127,6 +127,7 @@ engine/
 │   │   ├── loader.rs        # open_book/metadatos/portada
 │   │   ├── text.rs          # TXT, codificaciones y rutas
 │   │   ├── epub.rs          # OPF/spine/NCX
+│   │   ├── limits.rs        # EngineLimits: tamaños, ZIP, imágenes
 │   │   ├── html.rs          # XHTML/HTML, estilos e imágenes
 │   │   └── tests.rs         # pruebas del parser
 │   ├── layout/
@@ -176,20 +177,36 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-- Motor: 22 tests unitarios + 6 de integración = 28.
-- Aplicación: 21 tests de flujo y entrada (Home con carrusel de portadas →
+- Motor: 30 tests unitarios + 6 de integración = 36.
+- Aplicación: 55 tests de flujo y entrada (Home con carrusel de portadas →
   Biblioteca → Lector → página, TOC, búsqueda con teclado ES/EN, marcadores,
   progreso, subrayados, selección libre y notas, caché de páginas, política de
   refresco E-Ink, perfiles y ajustes de tipografía, orden/filtro/rejilla/
   portadas de Biblioteca, ajustes rápidos del lector, slider/arrastre, estado
   táctil evdev, selector Wi-Fi y parseo de scanList, persistencia y reapertura).
-- Total workspace: 49 tests, clippy `-D warnings` y formato limpios.
+- Total workspace: 91 tests, clippy `--all-features -D warnings`, formato limpios y `cargo audit` en CI.
 - Ebook de ejemplo: 3 entradas TOC, búsqueda "rust", 14 bloques, 299 palabras,
   2 páginas en 1236 × 1648.
 - Verificado en Kindle con KOReader ausente de sus rutas activas; detalle en
   `docs/audits/entrega-0.2.0.md`.
 - Las capturas y PGM de verificación quedan en local en `docs/assets/` y no se
   suben a GitHub de momento.
+
+## Límites de recursos (hardening 0.13.0)
+
+`EngineLimits` (configurable) protege al motor frente a EPUB/ZIP/imágenes
+malformados o bombas de descompresión:
+
+- 128 MiB de fichero EPUB, 32 MiB de documento TXT/HTML y 16 MiB por imagen;
+- 32 MiB por entrada ZIP descomprimida y 128 MiB acumulados por archivo;
+- 10 000 entradas ZIP como máximo;
+- 16 MP y 1200 px de lado para imágenes (se validan dimensiones con la
+  cabecera antes de decodificar y se mantiene el redimensionado existente).
+
+Las funciones nuevas `open_book_with_limits`, `open_book_bytes_with_limits`,
+`read_book_metadata_with_limits` y `read_book_cover_with_limits` aceptan
+límites propios; las funciones previas usan `EngineLimits::default()`. Los
+errores de límite se comunican con `EngineError::ResourceLimit`.
 
 ## Compilación ARMv7 para Kindle
 
@@ -202,8 +219,8 @@ CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_LINKER="$RLD" \
 
 Salidas estáticas:
 
-- `neoreader` (`neoreader-app 0.12.0`) — app autónoma.
-- `neoreader-engine` (`neoreader-engine 0.12.0`) — CLI del motor.
+- `neoreader` (`neoreader-app 0.13.0`) — app autónoma.
+- `neoreader-engine` (`neoreader-engine 0.13.0`) — CLI del motor.
 
 ## Próximos hitos del motor
 

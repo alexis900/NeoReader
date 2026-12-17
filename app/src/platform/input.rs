@@ -2,9 +2,11 @@
 
 use std::ffi::CString;
 use std::os::raw::c_void;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use libc::c_int;
+
+const INPUT_DIR: &str = "/dev/input";
 
 const EV_SYN: u16 = 0;
 const EV_KEY: u16 = 1;
@@ -36,6 +38,63 @@ struct InputEvent {
     value: i32,
 }
 
+fn bit_is_set(bits: &[u8], bit: u16) -> bool {
+    let byte = bits.get(bit as usize / 8).copied().unwrap_or(0);
+    byte & (1u8 << (bit % 8)) != 0
+}
+
+fn has_touch_capabilities(ev_bits: &[u8], abs_bits: &[u8]) -> bool {
+    if !bit_is_set(ev_bits, EV_ABS) {
+        return false;
+    }
+    let single = bit_is_set(abs_bits, ABS_X) && bit_is_set(abs_bits, ABS_Y);
+    let multi = bit_is_set(abs_bits, ABS_MT_POSITION_X)
+        && bit_is_set(abs_bits, ABS_MT_POSITION_Y)
+        && bit_is_set(abs_bits, ABS_MT_TRACKING_ID);
+    single || multi
+}
+
+fn eviocgbit_request(ev: u16, len: usize) -> libc::c_ulong {
+    let nr = 0x20u64 + ev as u64;
+    let request = (2u64 << 30) | ((len as u64 & 0x3fff) << 16) | ((b'E' as u64) << 8) | (nr & 0xff);
+    request as libc::c_ulong
+}
+
+fn device_has_touch_capabilities(fd: c_int) -> Result<bool, String> {
+    let mut ev_bits = [0u8; 8];
+    let rc = unsafe {
+        libc::ioctl(
+            fd,
+            eviocgbit_request(0, ev_bits.len()) as _,
+            ev_bits.as_mut_ptr().cast::<c_void>(),
+        )
+    };
+    if rc < 0 {
+        return Err(format!(
+            "EVIOCGBIT(EV_SYN): {}",
+            std::io::Error::last_os_error()
+        ));
+    }
+    if !bit_is_set(&ev_bits, EV_ABS) {
+        return Ok(false);
+    }
+    let mut abs_bits = [0u8; 8];
+    let rc = unsafe {
+        libc::ioctl(
+            fd,
+            eviocgbit_request(EV_ABS, abs_bits.len()) as _,
+            abs_bits.as_mut_ptr().cast::<c_void>(),
+        )
+    };
+    if rc < 0 {
+        return Err(format!(
+            "EVIOCGBIT(EV_ABS): {}",
+            std::io::Error::last_os_error()
+        ));
+    }
+    Ok(has_touch_capabilities(&ev_bits, &abs_bits))
+}
+
 fn axis_range(fd: c_int, code: u16) -> Option<(i32, i32)> {
     let request: libc::c_ulong = 0x8018_4540 + code as libc::c_ulong;
     let mut info = InputAbsinfo {
@@ -61,13 +120,58 @@ fn axis_range(fd: c_int, code: u16) -> Option<(i32, i32)> {
 }
 
 fn map_axis(value: i32, range: Option<(i32, i32)>, screen: i32) -> i32 {
-    match range {
-        Some((min, max)) if max > min => {
-            let scaled = (value - min) as i64 * (screen - 1) as i64 / (max - min) as i64;
-            scaled.clamp(0, (screen - 1) as i64) as i32
-        }
-        _ => value.clamp(0, screen - 1),
+    if screen <= 1 {
+        return 0;
     }
+    let max_screen = (screen - 1) as i64;
+    match range {
+        Some((a, b)) if a != b => {
+            let lo = a.min(b) as i64;
+            let hi = a.max(b) as i64;
+            let scaled = (value as i64 - lo) * max_screen / (hi - lo);
+            scaled.clamp(0, max_screen) as i32
+        }
+        _ => (value as i64).clamp(0, max_screen) as i32,
+    }
+}
+
+fn open_device(path: &Path) -> Result<c_int, String> {
+    let cpath = CString::new(path.to_string_lossy().as_bytes())
+        .map_err(|_| "input path contains NUL".to_string())?;
+    let fd = unsafe { libc::open(cpath.as_ptr(), libc::O_RDONLY | libc::O_CLOEXEC) };
+    if fd < 0 {
+        return Err(format!(
+            "open input {}: {}",
+            path.display(),
+            std::io::Error::last_os_error()
+        ));
+    }
+    Ok(fd)
+}
+
+fn event_index(name: &str) -> Option<u32> {
+    let suffix = name.strip_prefix("event")?;
+    if suffix.is_empty() || !suffix.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    suffix.parse::<u32>().ok()
+}
+
+fn discover_event_devices(dir: &Path) -> Result<Vec<PathBuf>, String> {
+    let entries = std::fs::read_dir(dir).map_err(|err| format!("read {}: {err}", dir.display()))?;
+    let mut devices: Vec<(u32, PathBuf)> = Vec::new();
+    for entry in entries {
+        let entry = entry.map_err(|err| format!("read {}: {err}", dir.display()))?;
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else {
+            continue;
+        };
+        if let Some(index) = event_index(name) {
+            devices.push((index, entry.path()));
+        }
+    }
+    devices.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+    Ok(devices.into_iter().map(|(_, path)| path).collect())
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -78,6 +182,7 @@ pub enum TouchEvent {
 
 pub struct EvdevInput {
     fd: c_int,
+    path: PathBuf,
     screen_width: i32,
     screen_height: i32,
     x_range: Option<(i32, i32)>,
@@ -89,21 +194,21 @@ pub struct EvdevInput {
 }
 
 impl EvdevInput {
-    pub fn open(path: &Path, screen_width: i32, screen_height: i32) -> Result<Self, String> {
-        let cpath = CString::new(path.to_string_lossy().as_bytes())
-            .map_err(|_| "input path contains NUL".to_string())?;
-        let fd = unsafe { libc::open(cpath.as_ptr(), libc::O_RDONLY | libc::O_CLOEXEC) };
-        if fd < 0 {
+    fn validate_screen(screen_width: i32, screen_height: i32) -> Result<(), String> {
+        if screen_width <= 0 || screen_height <= 0 {
             return Err(format!(
-                "open input {}: {}",
-                path.display(),
-                std::io::Error::last_os_error()
+                "invalid screen size {screen_width}x{screen_height} for input"
             ));
         }
+        Ok(())
+    }
+
+    fn from_fd(fd: c_int, path: &Path, screen_width: i32, screen_height: i32) -> Self {
         let x_range = axis_range(fd, ABS_MT_POSITION_X).or_else(|| axis_range(fd, ABS_X));
         let y_range = axis_range(fd, ABS_MT_POSITION_Y).or_else(|| axis_range(fd, ABS_Y));
-        Ok(Self {
+        Self {
             fd,
+            path: path.to_path_buf(),
             screen_width,
             screen_height,
             x_range,
@@ -112,7 +217,53 @@ impl EvdevInput {
             y: 0,
             down: false,
             pending_move: false,
-        })
+        }
+    }
+
+    pub fn open(path: &Path, screen_width: i32, screen_height: i32) -> Result<Self, String> {
+        Self::validate_screen(screen_width, screen_height)?;
+        let fd = open_device(path)?;
+        Ok(Self::from_fd(fd, path, screen_width, screen_height))
+    }
+
+    /// Discover the first touchscreen under `/dev/input/event*` by evdev
+    /// capabilities, in stable event-number order.
+    pub fn open_auto(screen_width: i32, screen_height: i32) -> Result<Self, String> {
+        Self::validate_screen(screen_width, screen_height)?;
+        let candidates = discover_event_devices(Path::new(INPUT_DIR))?;
+        if candidates.is_empty() {
+            return Err(format!("no input event devices found in {INPUT_DIR}"));
+        }
+        let mut rejected = Vec::new();
+        for path in &candidates {
+            let fd = match open_device(path) {
+                Ok(fd) => fd,
+                Err(err) => {
+                    rejected.push(err);
+                    continue;
+                }
+            };
+            match device_has_touch_capabilities(fd) {
+                Ok(true) => return Ok(Self::from_fd(fd, path, screen_width, screen_height)),
+                Ok(false) => {
+                    unsafe { libc::close(fd) };
+                    rejected.push(format!("{}: not a touchscreen", path.display()));
+                }
+                Err(err) => {
+                    unsafe { libc::close(fd) };
+                    rejected.push(format!("{}: {err}", path.display()));
+                }
+            }
+        }
+        Err(format!(
+            "no touchscreen input device found in {INPUT_DIR} (tried {} candidates: {})",
+            candidates.len(),
+            rejected.join("; ")
+        ))
+    }
+
+    pub fn device_path(&self) -> &Path {
+        &self.path
     }
 
     fn read_event(&self) -> Result<InputEvent, String> {
@@ -201,6 +352,25 @@ impl EvdevInput {
         }
     }
 
+    fn screen_point(&self) -> Option<(i32, i32)> {
+        if self.screen_width <= 0 || self.screen_height <= 0 {
+            return None;
+        }
+        let x = map_axis(self.x, self.x_range, self.screen_width);
+        let y = map_axis(self.y, self.y_range, self.screen_height);
+        if (0..self.screen_width).contains(&x) && (0..self.screen_height).contains(&y) {
+            Some((x, y))
+        } else {
+            None
+        }
+    }
+
+    fn release_tap(&mut self) -> Option<TouchEvent> {
+        self.down = false;
+        self.pending_move = false;
+        self.screen_point().map(|(x, y)| TouchEvent::Tap(x, y))
+    }
+
     fn process_event(&mut self, event: InputEvent) -> Option<TouchEvent> {
         match (event.type_, event.code) {
             (EV_ABS, ABS_X) | (EV_ABS, ABS_MT_POSITION_X) => {
@@ -223,12 +393,7 @@ impl EvdevInput {
                     self.pending_move = false;
                     None
                 } else if self.down {
-                    self.down = false;
-                    self.pending_move = false;
-                    Some(TouchEvent::Tap(
-                        map_axis(self.x, self.x_range, self.screen_width),
-                        map_axis(self.y, self.y_range, self.screen_height),
-                    ))
+                    self.release_tap()
                 } else {
                     None
                 }
@@ -238,22 +403,14 @@ impl EvdevInput {
                     self.down = true;
                     None
                 } else if event.value == 0 && self.down {
-                    self.down = false;
-                    self.pending_move = false;
-                    Some(TouchEvent::Tap(
-                        map_axis(self.x, self.x_range, self.screen_width),
-                        map_axis(self.y, self.y_range, self.screen_height),
-                    ))
+                    self.release_tap()
                 } else {
                     None
                 }
             }
             (EV_SYN, _) if self.down && self.pending_move => {
                 self.pending_move = false;
-                Some(TouchEvent::Move(
-                    map_axis(self.x, self.x_range, self.screen_width),
-                    map_axis(self.y, self.y_range, self.screen_height),
-                ))
+                self.screen_point().map(|(x, y)| TouchEvent::Move(x, y))
             }
             _ => None,
         }
@@ -262,8 +419,10 @@ impl EvdevInput {
 
 impl Drop for EvdevInput {
     fn drop(&mut self) {
-        unsafe {
-            libc::close(self.fd);
+        if self.fd >= 0 {
+            unsafe {
+                libc::close(self.fd);
+            }
         }
     }
 }
@@ -284,31 +443,106 @@ mod tests {
         }
     }
 
-    #[test]
-    fn preserves_touch_state_between_move_and_release() {
-        let mut input = EvdevInput {
+    fn test_input(screen_width: i32, screen_height: i32) -> EvdevInput {
+        EvdevInput {
             fd: -1,
-            screen_width: 1236,
-            screen_height: 1648,
+            path: PathBuf::from("/dev/input/event-test"),
+            screen_width,
+            screen_height,
             x_range: None,
             y_range: None,
             x: 0,
             y: 0,
             down: false,
             pending_move: false,
-        };
-        assert_eq!(
-            input.process_event(event(EV_ABS, ABS_MT_TRACKING_ID, 0)),
-            None
-        );
-        assert_eq!(
-            input.process_event(event(EV_ABS, ABS_MT_POSITION_X, 600)),
-            None
-        );
-        assert_eq!(
-            input.process_event(event(EV_ABS, ABS_MT_POSITION_Y, 800)),
-            None
-        );
+        }
+    }
+
+    fn set_bit(bits: &mut [u8], bit: u16) {
+        bits[bit as usize / 8] |= 1u8 << (bit % 8);
+    }
+
+    #[test]
+    fn detects_touch_capabilities_from_bitmasks() {
+        let mut ev = [0u8; 8];
+        set_bit(&mut ev, EV_ABS);
+        let mut single = [0u8; 8];
+        set_bit(&mut single, ABS_X);
+        set_bit(&mut single, ABS_Y);
+        assert!(has_touch_capabilities(&ev, &single));
+
+        let mut multi = [0u8; 8];
+        set_bit(&mut multi, ABS_MT_POSITION_X);
+        set_bit(&mut multi, ABS_MT_POSITION_Y);
+        set_bit(&mut multi, ABS_MT_TRACKING_ID);
+        assert!(has_touch_capabilities(&ev, &multi));
+
+        let mut no_tracking = multi;
+        no_tracking[ABS_MT_TRACKING_ID as usize / 8] = 0;
+        assert!(!has_touch_capabilities(&ev, &no_tracking));
+
+        let mut partial_single = [0u8; 8];
+        set_bit(&mut partial_single, ABS_X);
+        assert!(!has_touch_capabilities(&ev, &partial_single));
+        assert_eq!(eviocgbit_request(0, 8), 0x8008_4520);
+        assert_eq!(eviocgbit_request(EV_ABS, 8), 0x8008_4523);
+    }
+
+    #[test]
+    fn rejects_non_touch_devices_and_short_bitmasks() {
+        let mut ev_abs = [0u8; 8];
+        set_bit(&mut ev_abs, EV_ABS);
+        let mut abs_xy = [0u8; 8];
+        set_bit(&mut abs_xy, ABS_X);
+        set_bit(&mut abs_xy, ABS_Y);
+
+        let mut ev_key = [0u8; 8];
+        set_bit(&mut ev_key, EV_KEY);
+        assert!(!has_touch_capabilities(&ev_key, &abs_xy));
+
+        assert!(!has_touch_capabilities(&[], &abs_xy));
+        assert!(!has_touch_capabilities(&ev_abs, &[0u8; 1]));
+        assert!(has_touch_capabilities(&[1 << EV_ABS], &[0b11]));
+    }
+
+    #[test]
+    fn maps_axes_with_valid_inverted_and_absent_ranges() {
+        assert_eq!(map_axis(0, Some((0, 1000)), 101), 0);
+        assert_eq!(map_axis(500, Some((0, 1000)), 101), 50);
+        assert_eq!(map_axis(1000, Some((0, 1000)), 101), 100);
+
+        assert_eq!(map_axis(0, Some((1000, 0)), 101), 0);
+        assert_eq!(map_axis(500, Some((1000, 0)), 101), 50);
+        assert_eq!(map_axis(1000, Some((1000, 0)), 101), 100);
+
+        assert_eq!(map_axis(80, None, 101), 80);
+        assert_eq!(map_axis(1000, Some((5, 5)), 101), 100);
+        assert_eq!(map_axis(5, None, 1), 0);
+        assert_eq!(map_axis(5, Some((0, 1000)), 0), 0);
+    }
+
+    #[test]
+    fn clamps_out_of_range_coordinates() {
+        assert_eq!(map_axis(2000, Some((0, 1000)), 101), 100);
+        assert_eq!(map_axis(-100, Some((0, 1000)), 101), 0);
+        assert_eq!(map_axis(120, None, 101), 100);
+        assert_eq!(map_axis(-5, None, 101), 0);
+        assert_eq!(map_axis(i32::MAX, Some((i32::MIN, i32::MAX)), 101), 100);
+        assert_eq!(map_axis(i32::MIN, Some((i32::MIN, i32::MAX)), 101), 0);
+    }
+
+    #[test]
+    fn preserves_touch_state_between_move_and_release() {
+        let mut input = test_input(1236, 1648);
+        assert!(input
+            .process_event(event(EV_ABS, ABS_MT_TRACKING_ID, 0))
+            .is_none());
+        assert!(input
+            .process_event(event(EV_ABS, ABS_MT_POSITION_X, 600))
+            .is_none());
+        assert!(input
+            .process_event(event(EV_ABS, ABS_MT_POSITION_Y, 800))
+            .is_none());
         assert_eq!(
             input.process_event(event(EV_SYN, 0, 0)),
             Some(TouchEvent::Move(600, 800))
@@ -320,5 +554,42 @@ mod tests {
         );
         assert!(!input.down);
         assert!(!input.pending_move);
+        assert_eq!(input.device_path(), Path::new("/dev/input/event-test"));
+    }
+
+    #[test]
+    fn clamps_emitted_touch_coordinates_to_screen_bounds() {
+        let mut input = test_input(100, 200);
+        input.x_range = Some((0, 4095));
+        input.y_range = Some((0, 4095));
+        assert_eq!(input.process_event(event(EV_KEY, BTN_TOUCH, 1)), None);
+        assert_eq!(input.process_event(event(EV_ABS, ABS_X, 9999)), None);
+        assert_eq!(input.process_event(event(EV_ABS, ABS_Y, -20)), None);
+        assert_eq!(
+            input.process_event(event(EV_SYN, 0, 0)),
+            Some(TouchEvent::Move(99, 0))
+        );
+        assert_eq!(
+            input.process_event(event(EV_KEY, BTN_TOUCH, 0)),
+            Some(TouchEvent::Tap(99, 0))
+        );
+    }
+
+    #[test]
+    fn discards_events_with_invalid_screen() {
+        let mut input = test_input(0, 1648);
+        assert!(input
+            .process_event(event(EV_ABS, ABS_MT_TRACKING_ID, 0))
+            .is_none());
+        assert!(input
+            .process_event(event(EV_ABS, ABS_MT_POSITION_X, 10))
+            .is_none());
+        assert!(input
+            .process_event(event(EV_ABS, ABS_MT_POSITION_Y, 10))
+            .is_none());
+        assert!(input.process_event(event(EV_SYN, 0, 0)).is_none());
+        assert!(input
+            .process_event(event(EV_ABS, ABS_MT_TRACKING_ID, -1))
+            .is_none());
     }
 }
