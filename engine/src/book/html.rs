@@ -1,16 +1,42 @@
 use super::epub::is_block_tag;
 use super::*;
 
+pub(crate) fn image_dimensions_within_limits(
+    width: u32,
+    height: u32,
+    limits: &EngineLimits,
+) -> bool {
+    width > 0 && height > 0 && u64::from(width) * u64::from(height) <= limits.max_image_pixels
+}
+
+#[cfg(test)]
 pub(crate) fn decode_image(bytes: &[u8]) -> Option<ImageData> {
-    let image = image::load_from_memory(bytes).ok()?;
-    let luma = image.to_luma8();
-    let (width, height) = luma.dimensions();
-    if width == 0 || height == 0 || width as u64 * height as u64 > 16_000_000 {
+    decode_image_with_limits(bytes, &EngineLimits::default())
+}
+
+pub(crate) fn decode_image_with_limits(bytes: &[u8], limits: &EngineLimits) -> Option<ImageData> {
+    if bytes.len() as u64 > limits.max_image_bytes {
         return None;
     }
+    let reader = image::ImageReader::new(Cursor::new(bytes))
+        .with_guessed_format()
+        .ok()?;
+    let (width, height) = reader.into_dimensions().ok()?;
+    if !image_dimensions_within_limits(width, height, limits) {
+        return None;
+    }
+    let image = image::load_from_memory(bytes).ok()?;
+    let (decoded_width, decoded_height) = (image.width(), image.height());
+    if decoded_width != width
+        || decoded_height != height
+        || !image_dimensions_within_limits(decoded_width, decoded_height, limits)
+    {
+        return None;
+    }
+    let luma = image.to_luma8();
     let max_side = width.max(height);
-    if max_side > 1200 {
-        let scale = 1200.0 / max_side as f32;
+    if max_side > limits.max_image_side {
+        let scale = limits.max_image_side as f32 / max_side as f32;
         let new_width = ((width as f32 * scale).round() as u32).max(1);
         let new_height = ((height as f32 * scale).round() as u32).max(1);
         let resized = image::imageops::resize(
