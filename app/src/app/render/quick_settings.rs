@@ -181,19 +181,22 @@ impl App {
             w: content_w - 2 * (network_w + network_gap),
             h: 120,
         };
-        let ssh_label = self.tf(
-            "settings.ssh_server",
-            &[enabled_label(
-                self.settings.language,
-                self.settings.ssh_server,
-            )],
+        let ssh_state = if self.ssh_status.active() {
+            self.t("settings.ssh_active")
+        } else {
+            self.t("settings.ssh_inactive")
+        };
+        let ssh_label = format!(
+            "{} · {}",
+            ssh_mode_label(self.settings.language, self.settings.ssh_mode),
+            ssh_state
         );
         self.draw_icon_button(
             &mut bmp,
             ssh_rect,
             &ssh_label,
             Icon::ServerTower,
-            Action::ToggleSshServer,
+            Action::CycleSshMode,
             targets,
         );
 
@@ -212,7 +215,13 @@ impl App {
             Action::SleepNow,
             targets,
         );
-        self.draw_text(&mut bmp, self.t("quick.help"), MARGIN, 1228, 22.0, false, 0);
+        let quick_help = if self.settings.ssh_mode == SshMode::AllowNoPassword {
+            self.t("settings.ssh_warning_quick")
+        } else {
+            self.t("quick.help")
+        };
+        let quick_help = self.truncate_text(quick_help, content_w as f32, 22.0, false);
+        self.draw_text(&mut bmp, &quick_help, MARGIN, 1228, 22.0, false, 0);
         let bottom_back = Rect {
             x: MARGIN,
             y: 1480,

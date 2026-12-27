@@ -368,17 +368,21 @@ impl App {
                         w: content_w,
                         h: 132,
                     };
+                    let ssh_state = if self.ssh_status.active() {
+                        self.t("settings.ssh_active")
+                    } else {
+                        self.t("settings.ssh_inactive")
+                    };
+                    let ssh_summary = format!(
+                        "{} · {}",
+                        ssh_mode_label(self.settings.language, self.settings.ssh_mode),
+                        ssh_state
+                    );
                     self.draw_nav_button(
                         &mut bmp,
                         ssh_rect,
                         self.t("settings.ssh"),
-                        &self.tf(
-                            "settings.ssh_server",
-                            &[enabled_label(
-                                self.settings.language,
-                                self.settings.ssh_server,
-                            )],
-                        ),
+                        &ssh_summary,
                         Icon::ServerTower,
                         Action::OpenSubpage(SettingsSubpage::Ssh),
                         targets,

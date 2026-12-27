@@ -1,6 +1,7 @@
 use super::types::*;
 use crate::platform::diag::DiagStatus;
 use crate::platform::light::LightStatus;
+use crate::platform::ssh::{SshMode, SshStatus};
 use crate::platform::wifi::{WifiNetwork, WifiStatus};
 use neoreader_engine::{Bitmap, Engine, HighlightRange, ImageData};
 use std::collections::HashMap;
@@ -46,6 +47,9 @@ pub struct App {
     pub(crate) wifi_message: Option<String>,
     pub(crate) wifi_connect_request: Option<WifiConnectRequest>,
     pub(crate) wifi_forget_request: Option<WifiForgetRequest>,
+    pub(crate) ssh_change: Option<SshMode>,
+    pub(crate) ssh_status: SshStatus,
+    pub(crate) ssh_message: Option<String>,
     pub(crate) light_status: LightStatus,
     pub(crate) light_change: Option<u8>,
     pub(crate) diag: DiagStatus,

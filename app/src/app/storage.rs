@@ -3,6 +3,7 @@ use crate::i18n;
 use crate::i18n::Language;
 use crate::icons::Icon;
 use crate::platform::diag::DiagStatus;
+use crate::platform::ssh::SshMode;
 use crate::platform::wifi::WifiStatus;
 use neoreader_engine::read_book_metadata;
 use std::collections::HashMap;
@@ -52,6 +53,7 @@ pub(crate) fn format_uptime(lang: Language, minutes: u64) -> String {
 
 pub(crate) fn load_settings(data_dir: &Path) -> AppSettings {
     let mut settings = AppSettings::default();
+    let mut loaded_ssh_mode: Option<SshMode> = None;
     if let Ok(text) = fs::read_to_string(data_dir.join("settings.tsv")) {
         for line in text.lines() {
             let Some((key, value)) = line.split_once('\t') else {
@@ -60,7 +62,13 @@ pub(crate) fn load_settings(data_dir: &Path) -> AppSettings {
             match key {
                 "autostart" => settings.autostart = value.trim() == "1",
                 "night_mode" => settings.night_mode = value.trim() == "1",
-                "ssh_server" => settings.ssh_server = value.trim() == "1",
+                "ssh_mode" => {
+                    loaded_ssh_mode = SshMode::from_code(value);
+                }
+                // Legacy 0.12.0 boolean: never auto-enable the insecure mode
+                // during an upgrade. New installs and legacy upgrades start
+                // disabled until the user explicitly chooses a mode.
+                "ssh_server" => {}
                 "sleep_timeout" => {
                     if let Ok(minutes) = value.trim().parse::<u32>() {
                         settings.sleep_timeout_minutes = minutes;
@@ -120,6 +128,10 @@ pub(crate) fn load_settings(data_dir: &Path) -> AppSettings {
             }
         }
     }
+    // Only an explicit new `ssh_mode` key enables SSH. A legacy
+    // `ssh_server=1` is intentionally ignored, so upgrades cannot silently
+    // reactivate no-password SSH.
+    settings.ssh_mode = loaded_ssh_mode.unwrap_or(SshMode::Disabled);
     settings
 }
 
@@ -138,6 +150,15 @@ pub(crate) fn sleep_timeout_label(lang: Language, minutes: u32) -> String {
     } else {
         i18n::fmt(lang, "common.minutes", &[&minutes.to_string()])
     }
+}
+
+pub(crate) fn ssh_mode_label(lang: Language, mode: SshMode) -> String {
+    let key = match mode {
+        SshMode::Disabled => "settings.ssh_mode_disabled",
+        SshMode::PublicKey => "settings.ssh_mode_public_key",
+        SshMode::AllowNoPassword => "settings.ssh_mode_no_password",
+    };
+    i18n::tr(lang, key).to_string()
 }
 
 pub(crate) fn wifi_summary(lang: Language, status: &WifiStatus) -> String {

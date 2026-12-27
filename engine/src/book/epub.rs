@@ -2,10 +2,18 @@ use super::html::*;
 use super::text::*;
 use super::*;
 
-pub(crate) fn parse_epub(data: &[u8]) -> Result<Book> {
-    let mut archive = ZipArchive::new(Cursor::new(data))?;
+pub(crate) fn parse_epub(data: &[u8], limits: &EngineLimits) -> Result<Book> {
+    if data.len() as u64 > limits.max_epub_bytes {
+        return Err(EngineError::ResourceLimit(format!(
+            "EPUB is {} bytes (limit {})",
+            data.len(),
+            limits.max_epub_bytes
+        )));
+    }
+    let mut archive = zip_archive(data, limits)?;
+    let mut budget = limits.max_zip_total_bytes;
 
-    let container = read_zip_entry(&mut archive, "META-INF/container.xml")?;
+    let container = read_zip_entry(&mut archive, "META-INF/container.xml", limits, &mut budget)?;
     let container_text = String::from_utf8_lossy(&container);
     let mut opf_path = None;
     for event in tokenize(&container_text) {
@@ -21,7 +29,7 @@ pub(crate) fn parse_epub(data: &[u8]) -> Result<Book> {
     let opf_path =
         opf_path.ok_or_else(|| EngineError::InvalidBook("container.xml has no rootfile".into()))?;
 
-    let opf = read_zip_entry(&mut archive, &opf_path)?;
+    let opf = read_zip_entry(&mut archive, &opf_path, limits, &mut budget)?;
     let opf_text = String::from_utf8_lossy(&opf);
 
     let mut manifest: HashMap<String, String> = HashMap::new();
@@ -113,7 +121,7 @@ pub(crate) fn parse_epub(data: &[u8]) -> Result<Book> {
     let mut block_starts: HashMap<String, usize> = HashMap::new();
     for href in spine_hrefs {
         let entry_name = resolve_href(&opf_path, &href);
-        let content = match read_zip_entry(&mut archive, &entry_name) {
+        let content = match read_zip_entry(&mut archive, &entry_name, limits, &mut budget) {
             Ok(content) => content,
             Err(EngineError::MissingEntry(_)) => continue,
             Err(err) => return Err(err),
@@ -125,9 +133,9 @@ pub(crate) fn parse_epub(data: &[u8]) -> Result<Book> {
                 return None;
             }
             let path = resolve_href(&entry_name, src);
-            read_zip_entry(&mut archive, &path)
+            read_zip_entry(&mut archive, &path, limits, &mut budget)
                 .ok()
-                .and_then(|bytes| decode_image(&bytes))
+                .and_then(|bytes| decode_image_with_limits(&bytes, limits))
         });
         blocks.append(&mut resolved);
         block_starts.entry(entry_name).or_insert(start);
@@ -142,7 +150,7 @@ pub(crate) fn parse_epub(data: &[u8]) -> Result<Book> {
     let mut toc = Vec::new();
     if let Some(ncx_href) = ncx_href {
         let ncx_path = resolve_href(&opf_path, &ncx_href);
-        if let Ok(ncx) = read_zip_entry(&mut archive, &ncx_path) {
+        if let Ok(ncx) = read_zip_entry(&mut archive, &ncx_path, limits, &mut budget) {
             toc = parse_ncx_toc(&decode_text(&ncx), &ncx_path, &block_starts);
         }
     }

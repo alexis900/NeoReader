@@ -19,10 +19,14 @@ impl App {
                 let _ = self.save_settings();
                 true
             }
-            Action::ToggleSshServer => {
-                self.settings.ssh_server = !self.settings.ssh_server;
-                let _ = self.save_settings();
-                true
+            Action::SetSshMode(mode) => self.set_ssh_mode(mode),
+            Action::CycleSshMode => {
+                let next = match self.settings.ssh_mode {
+                    SshMode::Disabled => SshMode::PublicKey,
+                    SshMode::PublicKey => SshMode::AllowNoPassword,
+                    SshMode::AllowNoPassword => SshMode::Disabled,
+                };
+                self.set_ssh_mode(next)
             }
             Action::SelectSettingsSection(section) => {
                 let changed = self.settings_section != section || self.subpage.is_some();
@@ -32,8 +36,11 @@ impl App {
             }
             Action::OpenSubpage(page) => {
                 self.subpage = Some(page);
+                self.ssh_message = None;
                 if page == SettingsSubpage::Wifi {
                     self.wifi_status = platform::wifi::status();
+                } else if page == SettingsSubpage::Ssh {
+                    self.refresh_ssh_status();
                 }
                 true
             }

@@ -2,6 +2,7 @@ use crate::app::prelude::*;
 
 impl App {
     pub fn new(mut config: AppConfig) -> Result<Self, String> {
+        platform::atomic::cleanup_orphaned_temps(&config.data_dir);
         let settings = load_settings(&config.data_dir);
         let defaults = LayoutConfig::default();
         if (config.layout.body_size - defaults.body_size).abs() < f32::EPSILON {
@@ -36,6 +37,7 @@ impl App {
         let bookmarks = load_bookmarks(&config.data_dir);
         let highlights = load_highlights(&config.data_dir);
         let wifi_status = platform::wifi::status();
+        let ssh_status = platform::ssh::status();
         let light_status = platform::light::status();
         let diag = platform::diag::status();
         Ok(Self {
@@ -67,6 +69,9 @@ impl App {
             wifi_message: None,
             wifi_connect_request: None,
             wifi_forget_request: None,
+            ssh_change: None,
+            ssh_status,
+            ssh_message: None,
             light_status,
             light_change: None,
             diag,
@@ -236,8 +241,8 @@ impl App {
                     self.subpage = Some(SettingsSubpage::Wifi);
                 }
             }
-            Err(_) => {
-                self.wifi_message = Some(self.tf("error.wifi_connect", &[ssid]));
+            Err(err) => {
+                self.wifi_message = Some(self.tf("error.wifi_connect_reason", &[ssid, &err]));
             }
         }
     }
@@ -290,6 +295,42 @@ impl App {
 
     pub fn refresh_wifi(&mut self) {
         self.wifi_status = platform::wifi::status();
+    }
+
+    pub fn ssh_status(&self) -> SshStatus {
+        self.ssh_status
+    }
+
+    pub fn ssh_message(&self) -> Option<&str> {
+        self.ssh_message.as_deref()
+    }
+
+    pub fn take_ssh_change(&mut self) -> Option<SshMode> {
+        self.ssh_change.take()
+    }
+
+    pub fn refresh_ssh_status(&mut self) {
+        self.ssh_status = platform::ssh::status();
+    }
+
+    pub fn set_ssh_mode(&mut self, mode: SshMode) -> bool {
+        self.settings.ssh_mode = mode;
+        self.ssh_message = None;
+        let _ = self.save_settings();
+        self.ssh_change = Some(mode);
+        true
+    }
+
+    pub fn handle_ssh_result(&mut self, _mode: SshMode, result: Result<(), String>) {
+        self.refresh_ssh_status();
+        match result {
+            Ok(()) => {
+                self.ssh_message = None;
+            }
+            Err(err) => {
+                self.ssh_message = Some(self.tf("error.ssh_apply", &[&err]));
+            }
+        }
     }
 
     pub fn light_status(&self) -> LightStatus {

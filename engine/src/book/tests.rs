@@ -95,7 +95,7 @@ fn reads_images_from_epub_spine() {
         .unwrap();
     writer.write_all(&png).unwrap();
     let archive = writer.finish().unwrap().into_inner();
-    let cover = read_epub_cover_bytes(&archive).unwrap();
+    let cover = read_epub_cover_bytes(&archive, &EngineLimits::default()).unwrap();
     assert_eq!((cover.width, cover.height), (2, 2));
     assert_eq!(cover.gray, vec![10, 20, 30, 40]);
     let book = open_book_bytes("imagen.epub", &archive).unwrap();
@@ -204,4 +204,222 @@ fn builds_toc_from_html_headings() {
     assert_eq!(book.toc[0].block, 0);
     assert_eq!(book.toc[1].title, "Dos");
     assert_eq!(book.toc[1].block, 2);
+}
+
+fn build_epub(extra_entries: &[(&str, Vec<u8>)], chapter: &[u8]) -> Vec<u8> {
+    use std::io::Write;
+    use zip::write::SimpleFileOptions;
+    use zip::ZipWriter;
+    let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
+    let options = SimpleFileOptions::default();
+    writer
+        .start_file("META-INF/container.xml", options)
+        .unwrap();
+    writer
+        .write_all(
+            br#"<container><rootfiles><rootfile full-path="content.opf"/></rootfiles></container>"#,
+        )
+        .unwrap();
+    writer.start_file("content.opf", options).unwrap();
+    writer
+        .write_all(
+            br#"<package><metadata><title>T</title></metadata><manifest><item id="c" href="c.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c"/></spine></package>"#,
+        )
+        .unwrap();
+    writer.start_file("c.xhtml", options).unwrap();
+    writer.write_all(chapter).unwrap();
+    for (name, bytes) in extra_entries {
+        writer.start_file(*name, options).unwrap();
+        writer.write_all(bytes).unwrap();
+    }
+    writer.finish().unwrap().into_inner()
+}
+
+fn crc32(bytes: &[u8]) -> u32 {
+    let mut crc = 0xFFFF_FFFFu32;
+    for &byte in bytes {
+        crc ^= u32::from(byte);
+        for _ in 0..8 {
+            let mask = (crc & 1).wrapping_neg();
+            crc = (crc >> 1) ^ (0xEDB8_8320 & mask);
+        }
+    }
+    !crc
+}
+
+fn png_header(width: u32, height: u32) -> Vec<u8> {
+    let mut png = vec![0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
+    let mut chunk = b"IHDR".to_vec();
+    chunk.extend_from_slice(&width.to_be_bytes());
+    chunk.extend_from_slice(&height.to_be_bytes());
+    chunk.extend_from_slice(&[8, 0, 0, 0, 0]);
+    png.extend_from_slice(&13u32.to_be_bytes());
+    png.extend_from_slice(&chunk);
+    png.extend_from_slice(&crc32(&chunk).to_be_bytes());
+    for kind in [b"IDAT", b"IEND"] {
+        png.extend_from_slice(&0u32.to_be_bytes());
+        png.extend_from_slice(kind);
+        png.extend_from_slice(&crc32(kind).to_be_bytes());
+    }
+    png
+}
+
+fn encode_gray_png(width: u32, height: u32, data: Vec<u8>) -> Vec<u8> {
+    let img = image::GrayImage::from_raw(width, height, data).unwrap();
+    let mut out = Vec::new();
+    image::DynamicImage::ImageLuma8(img)
+        .write_to(&mut Cursor::new(&mut out), image::ImageFormat::Png)
+        .unwrap();
+    out
+}
+
+#[test]
+fn rejects_malformed_epub() {
+    let err = open_book_bytes("roto.epub", b"not a zip archive").unwrap_err();
+    assert!(
+        matches!(err, EngineError::Zip(_) | EngineError::InvalidBook(_)),
+        "unexpected error: {err:?}"
+    );
+}
+
+#[test]
+fn enforces_zip_entry_count_limit() {
+    let data = build_epub(
+        &[("extra1.txt", b"x".to_vec()), ("extra2.txt", b"y".to_vec())],
+        b"<html><body><p>Hola</p></body></html>",
+    );
+    assert!(open_book_bytes("ok.epub", &data).is_ok());
+    let limits = EngineLimits {
+        max_zip_entries: 4,
+        ..EngineLimits::default()
+    };
+    let err = open_book_bytes_with_limits("ok.epub", &data, &limits).unwrap_err();
+    assert!(
+        matches!(err, EngineError::ResourceLimit(_)),
+        "unexpected error: {err:?}"
+    );
+}
+
+#[test]
+fn enforces_per_entry_zip_limit() {
+    let mut chapter = b"<html><body><p>".to_vec();
+    chapter.extend(std::iter::repeat_n(b'a', 4096));
+    chapter.extend_from_slice(b"</p></body></html>");
+    let data = build_epub(&[], &chapter);
+    let limits = EngineLimits {
+        max_zip_entry_bytes: 1024,
+        ..EngineLimits::default()
+    };
+    let err = open_book_bytes_with_limits("big-entry.epub", &data, &limits).unwrap_err();
+    match err {
+        EngineError::ResourceLimit(msg) => assert!(msg.contains("c.xhtml"), "{msg}"),
+        other => panic!("unexpected error: {other:?}"),
+    }
+}
+
+#[test]
+fn enforces_cumulative_zip_budget() {
+    let mut chapter = b"<html><body><p>".to_vec();
+    chapter.extend(std::iter::repeat_n(b'b', 4096));
+    chapter.extend_from_slice(b"</p></body></html>");
+    let data = build_epub(&[], &chapter);
+    let limits = EngineLimits {
+        max_zip_total_bytes: 600,
+        ..EngineLimits::default()
+    };
+    let err = open_book_bytes_with_limits("budget.epub", &data, &limits).unwrap_err();
+    assert!(
+        matches!(err, EngineError::ResourceLimit(_)),
+        "unexpected error: {err:?}"
+    );
+}
+
+#[test]
+fn rejects_high_compression_zip_bomb() {
+    let mut chapter = b"<html><body><p>".to_vec();
+    chapter.extend(std::iter::repeat_n(b'z', 1_000_000));
+    chapter.extend_from_slice(b"</p></body></html>");
+    let data = build_epub(&[], &chapter);
+    assert!(
+        data.len() < 64 * 1024,
+        "expected highly compressed archive, got {} bytes",
+        data.len()
+    );
+    let limits = EngineLimits {
+        max_zip_entry_bytes: 64 * 1024,
+        ..EngineLimits::default()
+    };
+    let err = open_book_bytes_with_limits("bomb.epub", &data, &limits).unwrap_err();
+    assert!(
+        matches!(err, EngineError::ResourceLimit(_)),
+        "unexpected error: {err:?}"
+    );
+}
+
+#[test]
+fn rejects_excessive_image_dimensions_before_decoding() {
+    let limits = EngineLimits::default();
+    assert!(!image_dimensions_within_limits(0, 10, &limits));
+    assert!(!image_dimensions_within_limits(5000, 4000, &limits));
+    assert!(image_dimensions_within_limits(4000, 4000, &limits));
+
+    let header = png_header(50_000, 50_000);
+    let (width, height) = image::ImageReader::new(Cursor::new(&header))
+        .with_guessed_format()
+        .unwrap()
+        .into_dimensions()
+        .unwrap();
+    assert_eq!((width, height), (50_000, 50_000));
+    assert!(decode_image_with_limits(&header, &limits).is_none());
+
+    let png = encode_gray_png(2, 2, vec![0, 85, 170, 255]);
+    let tiny_bytes = EngineLimits {
+        max_image_bytes: 4,
+        ..limits
+    };
+    assert!(decode_image_with_limits(&png, &tiny_bytes).is_none());
+}
+
+#[test]
+fn keeps_image_side_resize_limit() {
+    let png = encode_gray_png(1300, 2, vec![128; 2600]);
+    let image = decode_image(&png).unwrap();
+    assert_eq!(image.width, 1200);
+    assert_eq!(image.height, 2);
+}
+
+#[test]
+fn default_limits_open_sample_epub() {
+    let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/sample.epub");
+    let limits = EngineLimits::default();
+    let full = open_book_with_limits(&sample, &limits).unwrap();
+    let bytes = std::fs::read(&sample).unwrap();
+    let from_bytes = open_book_bytes_with_limits("sample.epub", &bytes, &limits).unwrap();
+    assert_eq!(full.metadata, from_bytes.metadata);
+    let metadata = read_book_metadata_with_limits(&sample, &limits).unwrap();
+    assert_eq!(metadata, full.metadata);
+    let _ = read_book_cover_with_limits(&sample, &limits);
+
+    let tiny_epub = EngineLimits {
+        max_epub_bytes: 8,
+        ..limits
+    };
+    assert!(matches!(
+        open_book_with_limits(&sample, &tiny_epub).unwrap_err(),
+        EngineError::ResourceLimit(_)
+    ));
+    assert!(read_book_metadata_with_limits(&sample, &tiny_epub).is_err());
+    assert!(read_book_cover_with_limits(&sample, &tiny_epub).is_none());
+    assert!(matches!(
+        open_book_bytes_with_limits("sample.epub", &bytes, &tiny_epub).unwrap_err(),
+        EngineError::ResourceLimit(_)
+    ));
+    let tiny_doc = EngineLimits {
+        max_document_bytes: 3,
+        ..limits
+    };
+    assert!(matches!(
+        open_book_bytes_with_limits("a.txt", b"hola mundo", &tiny_doc).unwrap_err(),
+        EngineError::ResourceLimit(_)
+    ));
 }

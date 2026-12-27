@@ -69,7 +69,8 @@ fn quick_settings_panel_controls_and_persistence() {
     assert_eq!(app.take_wifi_change(), Some(!wifi_after));
     let _ = app.render();
     assert!(app.tap(895, 902));
-    assert!(!app.settings().ssh_server);
+    assert_eq!(app.settings().ssh_mode, SshMode::PublicKey);
+    assert_eq!(app.take_ssh_change(), Some(SshMode::PublicKey));
     let _ = app.render();
 
     assert!(app.tap(618, 1102));
@@ -88,11 +89,12 @@ fn quick_settings_panel_controls_and_persistence() {
     drop(app);
 
     let app2 = App::new(AppConfig::new(&library, &data)).unwrap();
-    assert!(!app2.settings().ssh_server);
+    assert_eq!(app2.settings().ssh_mode, SshMode::PublicKey);
     assert_eq!(app2.settings().refresh_mode, RefreshMode::Full);
     assert_eq!(app2.settings().reading_profile, ReadingProfile::Custom);
     assert_eq!(app2.settings().font_size, 46.0);
     let saved = fs::read_to_string(data.join("settings.tsv")).unwrap();
+    assert!(saved.contains("ssh_mode\tpublic_key"));
     assert!(saved.contains("ssh_server\t0"));
     assert!(saved.contains("refresh_mode\tfull"));
     assert!(saved.contains("font_size\t46.0"));
@@ -282,9 +284,11 @@ fn wifi_networks_selection_password_and_results() {
     assert_eq!(request.ssid, "Casa");
     assert_eq!(request.password.as_deref(), Some("secreto123"));
     assert!(!request.open && !request.known);
-    app.handle_wifi_connect_result("Casa", Err("timeout".into()));
+    app.handle_wifi_connect_result("Casa", Err("timeout simulado".into()));
     assert_eq!(app.subpage(), Some(SettingsSubpage::WifiPassword));
-    assert!(app.wifi_message().is_some());
+    assert!(app
+        .wifi_message()
+        .is_some_and(|message| message.contains("timeout simulado")));
     let _ = app.render();
 
     // Back to network list and connect an open network.
@@ -363,5 +367,44 @@ fn wifi_networks_shows_saved_out_of_range() {
     let forget = app.take_wifi_forget_request().unwrap();
     assert_eq!(forget.netid, 7);
     assert_eq!(forget.ssid, "Guardada");
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn ssh_modes_warning_and_legacy_migration() {
+    let root = temp_dir("ssh-modes");
+    let library = root.join("library");
+    let data = root.join("data");
+    fs::create_dir_all(&library).unwrap();
+    let mut app = App::new(AppConfig::new(&library, &data)).unwrap();
+    assert_eq!(app.settings().ssh_mode, SshMode::Disabled);
+    assert!(!app.ssh_status().active());
+    app.screen = Screen::Settings;
+    app.settings_section = SettingsSection::Network;
+    app.subpage = Some(SettingsSubpage::Ssh);
+    let screen = app.render();
+    assert!(screen.ink_ratio() > 0.001);
+    assert!(app.tap(618, 818)); // explicit no-password option
+    assert_eq!(app.settings().ssh_mode, SshMode::AllowNoPassword);
+    assert_eq!(app.take_ssh_change(), Some(SshMode::AllowNoPassword));
+    let warning = app.render();
+    assert!(warning.ink_ratio() > 0.001);
+    app.handle_ssh_result(SshMode::AllowNoPassword, Err("simulated failure".into()));
+    assert!(app.ssh_message().is_some());
+    let failed = app.render();
+    assert!(failed.ink_ratio() > 0.001);
+    app.ssh_status = SshStatus {
+        listening: false,
+        pid: Some(99),
+        running_mode: Some(SshMode::AllowNoPassword),
+    };
+    assert!(!app.ssh_status().active());
+    drop(app);
+
+    // Legacy 0.12.0 `ssh_server=1` must not auto-enable no-password SSH.
+    fs::write(data.join("settings.tsv"), "ssh_server\t1\nlanguage\ten\n").unwrap();
+    let app3 = App::new(AppConfig::new(&library, &data)).unwrap();
+    assert_eq!(app3.settings().ssh_mode, SshMode::Disabled);
+    assert!(!app3.settings().ssh_mode.enabled());
     let _ = fs::remove_dir_all(&root);
 }

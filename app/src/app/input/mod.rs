@@ -53,7 +53,8 @@ impl App {
             Action::OpenSettings
             | Action::ToggleAutostart
             | Action::ToggleNightMode
-            | Action::ToggleSshServer
+            | Action::SetSshMode(..)
+            | Action::CycleSshMode
             | Action::SelectSettingsSection(..)
             | Action::OpenSubpage(..)
             | Action::BackToRoot

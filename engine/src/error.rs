@@ -9,6 +9,7 @@ pub enum EngineError {
     InvalidBook(String),
     UnsupportedFormat(String),
     MissingEntry(String),
+    ResourceLimit(String),
     InvalidConfig(String),
     InvalidFont(String),
     PageOutOfRange { page: usize, pages: usize },
@@ -27,6 +28,7 @@ impl fmt::Display for EngineError {
                 )
             }
             EngineError::MissingEntry(name) => write!(f, "missing entry in EPUB: {name}"),
+            EngineError::ResourceLimit(msg) => write!(f, "resource limit exceeded: {msg}"),
             EngineError::InvalidConfig(msg) => write!(f, "invalid layout config: {msg}"),
             EngineError::InvalidFont(msg) => write!(f, "invalid embedded font: {msg}"),
             EngineError::PageOutOfRange { page, pages } => {

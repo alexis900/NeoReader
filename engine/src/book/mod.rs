@@ -206,10 +206,16 @@ fn toc_from_headings(blocks: &[Block]) -> Vec<TocEntry> {
 
 mod epub;
 mod html;
+mod limits;
 mod loader;
 #[cfg(test)]
 mod tests;
 mod text;
 
 pub use html::extract_html_blocks;
-pub use loader::{open_book, open_book_bytes, read_book_cover, read_book_metadata};
+pub use limits::EngineLimits;
+pub use loader::{
+    open_book, open_book_bytes, open_book_bytes_with_limits, open_book_with_limits,
+    read_book_cover, read_book_cover_with_limits, read_book_metadata,
+    read_book_metadata_with_limits,
+};

@@ -2,17 +2,17 @@
 
 NeoReader es una aplicación de lectura autónoma para Kindle escrita en Rust.
 No es compatible con KOReader: no usa complementos, widgets, ajustes, sidecars
-ni datos de KOReader. `engine/` (`neoreader-engine 0.12.0`) hace la lectura,
-maquetación, paginación y render; `app/` (`neoreader-app 0.12.0`) implementa su
+ni datos de KOReader. `engine/` (`neoreader-engine 0.13.0`) hace la lectura,
+maquetación, paginación y render; `app/` (`neoreader-app 0.13.0`) implementa su
 propia interfaz, biblioteca, persistencia y acceso a framebuffer/evdev.
 
 ## Estado
 
-**0.12.0.** Aplicación autónoma Rust `neoreader 0.12.0` con pantallas propias
+**0.13.0.** Aplicación autónoma Rust `neoreader 0.13.0` con pantallas propias
 (Home, Biblioteca, Lector, Ajustes), datos bajo `/mnt/us/neoreader/data/`,
 framebuffer
 directo con ioctls mxcfb MTK y entrada táctil evdev. Motor `neoreader-engine
-0.12.0`: TXT/HTML/XHTML/EPUB sin DRM, portada EPUB, TOC (NCX/encabezados), búsqueda, layout,
+0.13.0`: TXT/HTML/XHTML/EPUB sin DRM, portada EPUB, TOC (NCX/encabezados), búsqueda, layout,
 paginación, render a bitmap de 8 bits/PGM y primitivas de texto/rectángulos.
 Binarios estáticos ARMv7 (`armv7-unknown-linux-musleabihf`) para Kindle
 PaperWhite 5 (1236 × 1648, 300 dpi). Sin NeoServer, backend ni sincronización.
@@ -78,12 +78,13 @@ docs/
 ├── roadmap.md                 # plan incremental
 ├── security.md                # restricciones y hallazgos de seguridad
 ├── i18n.md                    # catálogos ES/EN y cómo añadir idiomas
-├── engine.md                  # motor Rust 0.12.0, CLI y build ARMv7
-├── app.md                     # aplicación autónoma 0.12.0
+├── engine.md                  # motor Rust 0.13.0, CLI y build ARMv7
+├── app.md                     # aplicación autónoma 0.13.0
 ├── decisions/
 │   ├── 0002-motor-rust-desde-cero.md
 │   ├── 0003-aplicacion-autonoma-rust.md
-│   └── 0004-versionado-y-release.md
+│   ├── 0004-versionado-y-release.md
+│   └── 0005-hardening-0.13.0.md
 ├── assets/                    # logo versionado y capturas locales de verificación
 ├── screenshots/               # capturas de ejemplo versionadas de la app
 └── audits/
@@ -110,11 +111,12 @@ docs/
 
 La CI de GitHub Actions (`.github/workflows/ci.yml`) ejecuta en `ubuntu-24.04`:
 
-- `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`
+- `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --all-features -- -D warnings`
   y `cargo test --workspace`.
 - Smoke tests de CLI/snapshots (`--snapshot`, `--list`, `info`, `bench`).
 - Build de los binarios estáticos ARMv7 (`armv7-unknown-linux-musleabihf`) con
   `rust-lld`.
+- `cargo audit` sobre las dependencias del workspace.
 - Validación de Conventional Commits en pull requests mediante
   `scripts/check-commit-messages.sh`.
 
