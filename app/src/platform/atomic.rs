@@ -11,7 +11,7 @@ fn temp_prefix(file_name: &str) -> String {
     format!(".{file_name}.tmp.")
 }
 
-fn temp_path(path: &Path) -> io::Result<PathBuf> {
+fn create_temp(path: &Path) -> io::Result<(PathBuf, File)> {
     let parent = path
         .parent()
         .filter(|dir| !dir.as_os_str().is_empty())
@@ -31,8 +31,7 @@ fn temp_path(path: &Path) -> io::Result<PathBuf> {
             .open(&candidate)
         {
             Ok(file) => {
-                drop(file);
-                return Ok(candidate);
+                return Ok((candidate, file));
             }
             Err(err) if err.kind() == io::ErrorKind::AlreadyExists => continue,
             Err(err) => return Err(err),
@@ -51,27 +50,34 @@ pub(crate) fn cleanup_orphaned_temps(dir: &Path) {
     };
     for entry in entries.flatten() {
         let name = entry.file_name();
-        let name = name.to_string_lossy();
-        if name.starts_with('.') && name.contains(".tmp.") {
-            let path = entry.path();
-            if path.is_file() {
-                let _ = fs::remove_file(path);
-            }
+        let Some((target, suffix)) = name.to_str().and_then(|n| n.split_once(".tmp.")) else {
+            continue;
+        };
+        if !matches!(
+            target,
+            ".progress.tsv"
+                | ".settings.tsv"
+                | ".bookmarks.tsv"
+                | ".highlights.tsv"
+                | ".last_read.txt"
+        ) {
+            continue;
         }
-    }
-}
-
-fn cleanup_target_temps(path: &Path, parent: &Path, prefix: &str) {
-    let Ok(entries) = fs::read_dir(parent) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let name = entry.file_name();
-        if name.to_string_lossy().starts_with(prefix) {
-            let stale = entry.path();
-            if stale != path && stale.is_file() {
-                let _ = fs::remove_file(stale);
-            }
+        let Some((pid, serial)) = suffix.split_once('.') else {
+            continue;
+        };
+        let (Ok(pid), Ok(serial)) = (pid.parse::<i32>(), serial.parse::<u64>()) else {
+            continue;
+        };
+        if pid <= 0 || suffix != format!("{pid}.{serial}") {
+            continue;
+        }
+        // Signal zero checks existence only. Keep files on permission errors.
+        if unsafe { libc::kill(pid, 0) } == -1
+            && io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH)
+            && entry.file_type().is_ok_and(|ty| ty.is_file())
+        {
+            let _ = fs::remove_file(entry.path());
         }
     }
 }
@@ -93,17 +99,8 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
         .filter(|dir| !dir.as_os_str().is_empty())
         .unwrap_or_else(|| Path::new("."));
     fs::create_dir_all(parent)?;
-    let file_name = path
-        .file_name()
-        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "path has no file name"))?
-        .to_string_lossy()
-        .to_string();
-    let prefix = temp_prefix(&file_name);
-    cleanup_target_temps(path, parent, &prefix);
-
-    let tmp = temp_path(path)?;
+    let (tmp, mut file) = create_temp(path)?;
     let result = (|| -> io::Result<()> {
-        let mut file = OpenOptions::new().write(true).open(&tmp)?;
         file.write_all(bytes)?;
         file.flush()?;
         file.sync_all()?;
@@ -157,15 +154,19 @@ mod tests {
     fn cleans_orphaned_temporary_files() {
         let dir = temp_dir("stale");
         let path = dir.join("progress.tsv");
-        let stale = dir.join(".progress.tsv.tmp.123.9");
+        let stale = dir.join(".progress.tsv.tmp.2147483647.9");
         fs::write(&stale, b"partial").unwrap();
         let stale_other = dir.join(".highlights.tsv.tmp.old");
         fs::write(&stale_other, b"partial").unwrap();
+        let unrelated = dir.join(".other.tmp.2147483647.9");
+        fs::write(&unrelated, b"keep").unwrap();
+        let (active, _file) = create_temp(&path).unwrap();
         write_atomic(&path, b"ok\n").unwrap();
-        assert!(!stale.exists());
-        assert!(stale_other.exists());
         cleanup_orphaned_temps(&dir);
-        assert!(!stale_other.exists());
+        assert!(!stale.exists());
+        assert!(active.exists());
+        assert!(unrelated.exists());
+        assert!(stale_other.exists());
         assert_eq!(fs::read(&path).unwrap(), b"ok\n");
         let _ = fs::remove_dir_all(&dir);
     }
