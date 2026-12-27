@@ -43,11 +43,14 @@ fn bit_is_set(bits: &[u8], bit: u16) -> bool {
     byte & (1u8 << (bit % 8)) != 0
 }
 
-fn has_touch_capabilities(ev_bits: &[u8], abs_bits: &[u8]) -> bool {
+fn has_touch_capabilities(ev_bits: &[u8], abs_bits: &[u8], key_bits: &[u8]) -> bool {
     if !bit_is_set(ev_bits, EV_ABS) {
         return false;
     }
-    let single = bit_is_set(abs_bits, ABS_X) && bit_is_set(abs_bits, ABS_Y);
+    let single = bit_is_set(ev_bits, EV_KEY)
+        && bit_is_set(key_bits, BTN_TOUCH)
+        && bit_is_set(abs_bits, ABS_X)
+        && bit_is_set(abs_bits, ABS_Y);
     let multi = bit_is_set(abs_bits, ABS_MT_POSITION_X)
         && bit_is_set(abs_bits, ABS_MT_POSITION_Y)
         && bit_is_set(abs_bits, ABS_MT_TRACKING_ID);
@@ -92,7 +95,23 @@ fn device_has_touch_capabilities(fd: c_int) -> Result<bool, String> {
             std::io::Error::last_os_error()
         ));
     }
-    Ok(has_touch_capabilities(&ev_bits, &abs_bits))
+    let mut keys = [0u8; BTN_TOUCH as usize / 8 + 1];
+    if bit_is_set(&ev_bits, EV_KEY) && !has_touch_capabilities(&ev_bits, &abs_bits, &[]) {
+        let rc = unsafe {
+            libc::ioctl(
+                fd,
+                eviocgbit_request(EV_KEY, keys.len()) as _,
+                keys.as_mut_ptr().cast::<c_void>(),
+            )
+        };
+        if rc < 0 {
+            return Err(format!(
+                "EVIOCGBIT(EV_KEY): {}",
+                std::io::Error::last_os_error()
+            ));
+        }
+    }
+    Ok(has_touch_capabilities(&ev_bits, &abs_bits, &keys))
 }
 
 fn axis_range(fd: c_int, code: u16) -> Option<(i32, i32)> {
@@ -469,21 +488,27 @@ mod tests {
         let mut single = [0u8; 8];
         set_bit(&mut single, ABS_X);
         set_bit(&mut single, ABS_Y);
-        assert!(has_touch_capabilities(&ev, &single));
+        assert!(!has_touch_capabilities(&ev, &single, &[]));
+        let mut keys = [0u8; 42];
+        let mut single_ev = ev;
+        set_bit(&mut single_ev, EV_KEY);
+        assert!(!has_touch_capabilities(&single_ev, &single, &keys));
+        set_bit(&mut keys, BTN_TOUCH);
+        assert!(has_touch_capabilities(&single_ev, &single, &keys));
 
         let mut multi = [0u8; 8];
         set_bit(&mut multi, ABS_MT_POSITION_X);
         set_bit(&mut multi, ABS_MT_POSITION_Y);
         set_bit(&mut multi, ABS_MT_TRACKING_ID);
-        assert!(has_touch_capabilities(&ev, &multi));
+        assert!(has_touch_capabilities(&ev, &multi, &[]));
 
         let mut no_tracking = multi;
         no_tracking[ABS_MT_TRACKING_ID as usize / 8] = 0;
-        assert!(!has_touch_capabilities(&ev, &no_tracking));
+        assert!(!has_touch_capabilities(&ev, &no_tracking, &[]));
 
         let mut partial_single = [0u8; 8];
         set_bit(&mut partial_single, ABS_X);
-        assert!(!has_touch_capabilities(&ev, &partial_single));
+        assert!(!has_touch_capabilities(&single_ev, &partial_single, &keys));
         assert_eq!(eviocgbit_request(0, 8), 0x8008_4520);
         assert_eq!(eviocgbit_request(EV_ABS, 8), 0x8008_4523);
     }
@@ -498,11 +523,11 @@ mod tests {
 
         let mut ev_key = [0u8; 8];
         set_bit(&mut ev_key, EV_KEY);
-        assert!(!has_touch_capabilities(&ev_key, &abs_xy));
+        assert!(!has_touch_capabilities(&ev_key, &abs_xy, &[]));
 
-        assert!(!has_touch_capabilities(&[], &abs_xy));
-        assert!(!has_touch_capabilities(&ev_abs, &[0u8; 1]));
-        assert!(has_touch_capabilities(&[1 << EV_ABS], &[0b11]));
+        assert!(!has_touch_capabilities(&[], &abs_xy, &[]));
+        assert!(!has_touch_capabilities(&ev_abs, &[0u8; 1], &[]));
+        assert!(!has_touch_capabilities(&[1 << EV_ABS], &[0b11], &[]));
     }
 
     #[test]

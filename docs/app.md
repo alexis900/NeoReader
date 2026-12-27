@@ -246,7 +246,7 @@ La biblioteca por defecto es `/mnt/us/documents` y puede cambiarse con
   (GC16/Full o parcial), reintentando `EINTR`; activa el modo rápido con
   `MXCFB_SET_UPDATE_FLAGS_MTK`.
 - **Entrada:** autodetecta `/dev/input/event*` por capacidades evdev
-  (`EV_ABS`, `ABS_X/Y` o `ABS_MT_POSITION_X/Y` + tracking), valida rangos de
+  (`EV_ABS`, `ABS_X/Y` + `BTN_TOUCH` o `ABS_MT_POSITION_X/Y` + tracking), valida rangos de
   ejes y limita coordenadas a pantalla. `--input-dev PATH` sigue disponible
   como override manual.
 - No depende de `/mnt/us/koreader`, de `fbink` ni de librerías Lua.
